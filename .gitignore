@@ -1,0 +1,47 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Runtime data, recordings and captures (never publish these)
+runs/
+logs/
+*.log
+*.wav
+*.mp3
+models/
+vosk-model-*/
+*.zip
+screenshots/
+runtime.json
+
+# Claude Code and MCP local config
+.claude/
+settings.local.json
+.mcp.json
+
+# OS and editors
+Thumbs.db
+.DS_Store
+desktop.ini
+.idea/
+.vscode/

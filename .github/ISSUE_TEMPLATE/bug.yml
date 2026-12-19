@@ -1,0 +1,74 @@
+name: Bug report
+description: Something in ClaudeDive does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please do not attach screenshots of your desktop, audio recordings,
+        or logs that contain personal data, file paths with your user name, e-mail addresses or tokens.**
+        Security problems should be reported privately instead: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you asked ClaudeDive to do, and what it did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start `claudedive`
+        2. Say "Claude, ..."
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `claudedive doctor`
+      description: Remove anything personal before pasting.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: ClaudeDive version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.x"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Voice / wake word
+        - Pill (top panel) or text input
+        - Agent pointer or overlay
+        - Confirmation card
+        - Clicking / typing / scrolling
+        - Claude Code connection
+        - Install / doctor
+        - Other
+  - type: textarea
+    id: displays
+    attributes:
+      label: Display setup
+      description: Number of monitors and scaling (for example "one 4K monitor at 150%").
