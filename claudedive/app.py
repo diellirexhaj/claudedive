@@ -40,6 +40,16 @@ TOOL_LABELS = {
     "say": "",
 }
 POINTER_TIMEOUT = 12.0
+ANSWER_WAIT_S = 60.0     # how long a question from Claude waits for the answer
+
+
+def is_question(text: str) -> bool:
+    """True when Claude's final message ends by asking the user something."""
+    lines = [ln.strip() for ln in (text or "").strip().splitlines() if ln.strip()]
+    if not lines:
+        return False
+    return lines[-1].rstrip("*_ )\"'").endswith("?")
+
 CONFIRM_TIMEOUT = 62.0
 
 
@@ -122,6 +132,9 @@ class ClaudeDiveApp(QObject):
         set_watcher(self.watcher)
 
         self._state = "idle"
+        self._awaiting = False
+        self._question = ""
+        self._await_gen = 0
         self._stop_flag = False
         self._worker: threading.Thread | None = None
         self._pending: str | None = None
@@ -291,18 +304,43 @@ class ClaudeDiveApp(QObject):
         self.pill.expand(focus=True)
         self._listen_now()
 
-    def _listen_now(self) -> None:
+    def _listen_now(self, timeout: float | None = None) -> None:
         if self._listener and not self._muted and self._listener.available:
             try:
-                self._listener.listen_now()
+                if timeout:
+                    self._listener.listen_now(timeout)
+                else:
+                    self._listener.listen_now()
                 self.set_state("listening")
             except Exception:
                 pass
+
+    def _await_answer(self, question: str) -> None:
+        """Claude asked something: keep the question up and wait for the answer
+        (spoken without the wake word, or typed). The answer continues the same
+        Claude session, so Claude knows what it asked."""
+        self._awaiting = True
+        self._await_gen += 1
+        gen = self._await_gen
+        self.overlay.caption(question, seconds=ANSWER_WAIT_S)
+        self.pill.expand(focus=True)
+        self.pill.set_text(question.strip().splitlines()[-1])
+        self._listen_now(ANSWER_WAIT_S)
+        QTimer.singleShot(int(ANSWER_WAIT_S * 1000), lambda: self._answer_timed_out(gen))
+
+    def _answer_timed_out(self, gen: int) -> None:
+        if self._awaiting and gen == self._await_gen and not self.busy:
+            self._awaiting = False
+            if self._state == "listening":
+                self.set_state("idle")
+            self._maybe_collapse()
 
     def on_double_esc(self) -> None:
         if self.busy or self.confirm.pending:
             self.stop()
         elif self._state == "listening":
+            self._awaiting = False
+            self.overlay.caption("")
             self.set_state("idle")
             self.pill.set_text("")
 
@@ -346,6 +384,8 @@ class ClaudeDiveApp(QObject):
             self.set_state("idle")
             return
         self._stop_flag = False
+        self._awaiting = False
+        self._question = ""
         self._last_tool_text = ""
         self.overlay.clear()
         self.pill.set_text(task)
@@ -395,6 +435,8 @@ class ClaudeDiveApp(QObject):
             if text.strip():
                 self.overlay.caption(text)
                 self.pill.set_text(text.strip().splitlines()[-1])
+                if is_question(text):
+                    self._question = text.strip()
         elif kind == "error":
             self.overlay.caption(text or "Claude Code reported an error.")
         elif kind == "stopped":
@@ -407,12 +449,17 @@ class ClaudeDiveApp(QObject):
         self.set_state("idle")
         self.tray.set_busy(False)
         pending, self._pending = self._pending, None
+        question, self._question = getattr(self, "_question", ""), ""
         if pending:
             self.start_task(pending)
+        elif question and not self._stop_flag:
+            self._await_answer(question)
         else:
             QTimer.singleShot(4000, self._maybe_collapse)
 
     def _maybe_collapse(self) -> None:
+        if getattr(self, "_awaiting", False):
+            return
         if not self.busy and self._state == "idle" and not self.pill.input.text():
             self.pill.collapse()
             self.pill.set_text("")
@@ -420,6 +467,7 @@ class ClaudeDiveApp(QObject):
     def stop(self, keep_pending: bool = False) -> None:
         if not keep_pending:
             self._pending = None
+        self._awaiting = False
         self._stop_flag = True
         if self._brain is not None:
             try:

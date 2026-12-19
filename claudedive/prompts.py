@@ -88,6 +88,11 @@ ask in one short sentence instead of guessing.
 Finish
 - When done, reply with one short sentence saying what you did, or what \
 the user should look at.
+- If you need the user to choose or to tell you something before you can go \
+on, end your reply with exactly one short question, and make the question \
+the last sentence. ClaudeDive then keeps listening, and the next thing the \
+user says or types is their answer, in this same conversation. Do not end \
+with a question when you are finished and nothing is needed.
 """
 
 _MAX_SELECTED = 4000

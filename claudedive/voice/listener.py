@@ -87,6 +87,7 @@ class Listener:
         self._thread: threading.Thread | None = None
         self._queue: queue.Queue[bytes] = queue.Queue(maxsize=200)   # ~10 s
         self._listen_now = False
+        self._listen_timeout: float | None = None
         self._model: Any = None
         self._core: VoiceCore | None = None
         self._stream: Any = None
@@ -126,7 +127,8 @@ class Listener:
         self._muted = bool(muted)
         self._wakeup.set()
 
-    def listen_now(self) -> None:
+    def listen_now(self, timeout: float | None = None) -> None:
+        self._listen_timeout = timeout
         self._listen_now = True
         self._wakeup.set()
 
@@ -294,7 +296,7 @@ class Listener:
         while not self._stop.is_set() and not self._muted:
             if self._listen_now:
                 self._listen_now = False
-                core.listen_now()
+                core.listen_now(self._listen_timeout)
             try:
                 data = self._queue.get(timeout=0.25)
             except queue.Empty:

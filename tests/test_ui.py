@@ -353,3 +353,55 @@ def test_annotations_remove_themselves(qapp):
     assert ov.annotation_count == 1
     QTest.qWait(600)
     assert ov.annotation_count == 0
+
+
+def test_is_question():
+    from claudedive.app import is_question
+    assert is_question("I found two files. Which one should I open?")
+    assert is_question("Done.\n\nDo you want the first or the second?")
+    assert is_question("**Which one?**")
+    assert not is_question("I opened Notepad.")
+    assert not is_question("Is it open? Yes, I opened it.")
+    assert not is_question("")
+
+
+def test_question_waits_for_answer(qapp, tmp_path, monkeypatch):
+    from claudedive import app as appmod
+    from claudedive import config
+    from claudedive.brain import Event
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "load_settings", lambda: config.Settings(pointer_speed=4.0))
+    a = appmod.ClaudeDiveApp(qapp)
+
+    class FakeBrain:
+        tasks: list = []
+        replies = ["I found two reports. Which one should I open?", "Opened the March report."]
+
+        def run(self, task, on_event, context=None):
+            self.tasks.append(task)
+            on_event(Event("start"))
+            on_event(Event("done", self.replies[len(self.tasks) - 1]))
+
+        def stop(self):
+            pass
+
+    fb = FakeBrain()
+    a._brain = fb
+    a.start_task("open the report")
+    end = time.monotonic() + 3
+    while time.monotonic() < end and not a._awaiting:
+        pump(qapp, 0.02)
+    assert a._awaiting                      # still waiting, not shut down
+    assert a.pill.expanded
+    a._maybe_collapse()
+    assert a.pill.expanded                  # does not collapse while a question is open
+
+    a.handle_command("the March one")       # the answer continues the task
+    end = time.monotonic() + 3
+    while time.monotonic() < end and (a.busy or len(fb.tasks) < 2):
+        pump(qapp, 0.02)
+    pump(qapp, 0.1)
+    assert fb.tasks == ["open the report", "the March one"]
+    assert not a._awaiting                  # the second reply was not a question
+    a.quit()

@@ -252,10 +252,11 @@ class VoiceCore:
         self.last_partial = ""
 
     # -- public ---------------------------------------------------------
-    def listen_now(self) -> None:
-        """Skip the wake word once: the next (or current) utterance is the command."""
+    def listen_now(self, timeout: float | None = None) -> None:
+        """Skip the wake word once: the next (or current) utterance is the command.
+        ``timeout`` overrides how long to wait for it (default ``arm_timeout``)."""
         self.state = ARMED
-        self.deadline = self.clock() + self.arm_timeout
+        self.deadline = self.clock() + (timeout or self.arm_timeout)
         if self.in_utterance and self.mode == "spot":
             self._switch_to_command()
 

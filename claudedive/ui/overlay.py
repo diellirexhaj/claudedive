@@ -159,7 +159,7 @@ class Overlay(QWidget):
         self._ensure_running()
 
     # ------------------------------------------------------------ captions
-    def caption(self, text: str) -> None:
+    def caption(self, text: str, seconds: float | None = None) -> None:
         text = (text or "").strip()
         if not text:
             self._fade_caption()
@@ -168,6 +168,8 @@ class Overlay(QWidget):
         self._caption_target = 1.0
         secs = float(getattr(self.settings, "caption_seconds", 6.0) or 6.0)
         secs += min(8.0, len(self._caption) / 40.0)
+        if seconds:
+            secs = float(seconds)
         self._caption_hide.start(int(secs * 1000))
         self._ensure_running()
         self.update()
