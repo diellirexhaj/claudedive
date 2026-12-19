@@ -171,6 +171,7 @@ changed from the tray menu. Defaults:
   "pointer_speed": 1.0,
   "confirm_risky": true,
   "caption_seconds": 6.0,
+  "annotation_seconds": 12.0,
   "stt_model": "vosk-model-small-en-us-0.15",
   "max_screenshot_width": 1568,
   "claude_path": "",
@@ -187,6 +188,7 @@ changed from the tray menu. Defaults:
 | `pointer_speed` | Agent pointer speed, `0.25` (slow) to `4.0` (instant) |
 | `confirm_risky` | Ask before risky steps. **Leave this on.** |
 | `caption_seconds` | How long text captions stay on screen |
+| `annotation_seconds` | How long circles, boxes, arrows and labels stay before they remove themselves |
 | `stt_model` | Offline speech model name |
 | `max_screenshot_width` | Screenshots are scaled down to this width before sending |
 | `claude_path` | Full path to `claude` if it is not on your PATH (empty = search PATH) |

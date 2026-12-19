@@ -27,6 +27,7 @@ class Settings:
     pointer_speed: float = 1.0      # 0.25 slow .. 4.0 instant
     confirm_risky: bool = True
     caption_seconds: float = 6.0
+    annotation_seconds: float = 12.0  # marks on screen remove themselves
     stt_model: str = "vosk-model-small-en-us-0.15"
     max_screenshot_width: int = 1568
     claude_path: str = ""           # empty = find `claude` on PATH
@@ -37,6 +38,7 @@ class Settings:
 _RANGES: dict[str, tuple[float, float]] = {
     "pointer_speed": (0.25, 4.0),
     "caption_seconds": (1.0, 60.0),
+    "annotation_seconds": (2.0, 600.0),
     "max_screenshot_width": (640, 3840),
 }
 

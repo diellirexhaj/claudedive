@@ -224,13 +224,18 @@ class Overlay(QWidget):
             dot.move(int(anchor.x()), int(anchor.y()))
             ann.close = dot
             dot.show()
+        # Marks remove themselves so nothing is left on screen after a task.
+        secs = float(getattr(self.settings, "annotation_seconds", 12.0) or 12.0)
+        QTimer.singleShot(int(secs * 1000), self, lambda i=ann.id: self.remove_annotation(i))
         self._ensure_running()
         self.update()
         return ann.id
 
     def remove_annotation(self, ann_id: int) -> None:
         ann = self._annotations.pop(ann_id, None)
-        if ann and ann.close is not None:
+        if ann is None:
+            return
+        if ann.close is not None:
             ann.close.hide()
             ann.close.deleteLater()
         self.update()

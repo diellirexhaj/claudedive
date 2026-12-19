@@ -336,3 +336,19 @@ def test_app_handlers_and_flow(qapp, tmp_path, monkeypatch):
     a.handle_command("stop")
     for w in (a.pill, a.overlay, a.confirm):
         w.close()
+
+
+def test_annotations_remove_themselves(qapp):
+    from PySide6.QtTest import QTest
+    from claudedive.ui.overlay import Overlay
+
+    class S:
+        caption_seconds = 1.0
+        annotation_seconds = 0.2
+        pointer_speed = 4.0
+
+    ov = Overlay(S())
+    ov.annotate("circle", 200, 200, 80, 80)
+    assert ov.annotation_count == 1
+    QTest.qWait(600)
+    assert ov.annotation_count == 0
