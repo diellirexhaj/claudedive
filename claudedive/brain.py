@@ -14,6 +14,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import queue
 import shutil
 import subprocess
 import sys
@@ -153,6 +154,7 @@ def build_command(
     system_prompt: str,
     resume_id: str | None = None,
     effort: str = "",
+    live: bool = False,
 ) -> list[str]:
     """Return the argv for one headless Claude Code run.
 
@@ -179,6 +181,9 @@ def build_command(
     ]
     if effort in ("low", "medium", "high"):
         cmd += ["--effort", effort]
+    if live:
+        # Stay open and read one JSON message per line from stdin.
+        cmd += ["--input-format", "stream-json"]
     if resume_id:
         cmd += ["--resume", resume_id]
     return cmd
@@ -382,6 +387,94 @@ def kill_tree(proc: subprocess.Popen) -> None:
 
 
 # --------------------------------------------------------------------------
+# A Claude Code process that stays open between tasks
+
+
+def _popen_kwargs() -> dict[str, Any]:
+    kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+        kwargs["creationflags"] = (
+            getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        )
+    else:
+        kwargs["start_new_session"] = True
+    return kwargs
+
+
+class LiveSession:
+    """One long-lived ``claude -p --input-format stream-json`` process.
+
+    Starting Claude Code and its tool server costs a few seconds; keeping the
+    process open pays that once. Each task is one JSON line on stdin. A line
+    sent while a turn is running is picked up inside that turn, which is how a
+    spoken change reaches Claude without restarting the task.
+    """
+
+    def __init__(self, cmd: list[str], cwd: str, signature: tuple, resumed: bool):
+        self.signature = signature
+        self.resumed = resumed
+        self.parser = StreamParser()
+        self.events: "queue.Queue[Event | None]" = queue.Queue()
+        self.stderr_tail: deque[str] = deque(maxlen=40)
+        self.used = False
+        self.proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cwd=cwd, env=child_env(), text=True, encoding="utf-8", errors="replace",
+            bufsize=1, **_popen_kwargs())
+        threading.Thread(target=self._read_out, name="claudedive-live-out", daemon=True).start()
+        threading.Thread(target=self._read_err, name="claudedive-live-err", daemon=True).start()
+
+    @property
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def _read_out(self) -> None:
+        try:
+            assert self.proc.stdout is not None
+            for line in self.proc.stdout:
+                if '"subtype":"init"' in line.replace(" ", ""):
+                    self.events.put(Event("init"))
+                for ev in self.parser.feed(line):
+                    self.events.put(ev)
+        except (OSError, ValueError):
+            pass
+        self.events.put(None)   # the process ended
+
+    def _read_err(self) -> None:
+        try:
+            assert self.proc.stderr is not None
+            for line in self.proc.stderr:
+                self.stderr_tail.append(line.rstrip())
+        except (OSError, ValueError):
+            pass
+
+    def send(self, text: str) -> bool:
+        msg = {"type": "user", "message": {"role": "user",
+                                           "content": [{"type": "text", "text": text}]}}
+        try:
+            assert self.proc.stdin is not None
+            self.proc.stdin.write(json.dumps(msg) + "\n")
+            self.proc.stdin.flush()
+            self.used = True
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def drain(self) -> None:
+        try:
+            while True:
+                if self.events.get_nowait() is None:
+                    self.events.put(None)
+                    return
+        except queue.Empty:
+            pass
+
+    def close(self) -> None:
+        kill_tree(self.proc)
+
+
+# --------------------------------------------------------------------------
 # Brain
 
 
@@ -403,6 +496,9 @@ class Brain:
         self._mcp_path.write_text(json.dumps(mcp_config()), encoding="utf-8")
         atexit.register(self._cleanup)
         self._clock: Callable[[], float] = time.monotonic
+        self._live: LiveSession | None = None
+        self._live_lock = threading.Lock()
+        self._injected = False
 
     # -- public API ---------------------------------------------------------
 
@@ -432,8 +528,71 @@ class Brain:
         with self._lock:
             self._stopping = True
             proc = self._proc
+            was_busy = self._busy
         if proc is not None:
             kill_tree(proc)
+        live = self._live
+        if live is not None and was_busy:
+            # There is no gentler way to halt a step in progress. The session
+            # is reopened in the background (resuming the conversation) so the
+            # next task is fast again.
+            live.close()
+            threading.Thread(target=self._rewarm, name="claudedive-rewarm", daemon=True).start()
+
+    def _rewarm(self) -> None:
+        end = time.monotonic() + 5.0
+        while self._busy and time.monotonic() < end:
+            time.sleep(0.05)
+        self.warm()
+
+    # -- the long-lived session ------------------------------------------------
+
+    def _live_enabled(self) -> bool:
+        return bool(getattr(self.settings, "keep_session", False))
+
+    def _signature(self, claude: str) -> tuple:
+        return (claude, getattr(self.settings, "model", "") or DEFAULT_MODEL,
+                str(getattr(self.settings, "effort", "") or ""), _system_prompt())
+
+    def _ensure_live(self, fresh: bool = False) -> LiveSession | None:
+        """The open session, started (or restarted) if needed. None if it cannot start."""
+        claude = find_claude(self.settings)
+        if not claude:
+            return None
+        with self._live_lock:
+            live = self._live
+            sig = self._signature(claude)
+            stale = (live is not None and live.used and self._last_finished is not None
+                     and self._clock() - self._last_finished > RESUME_WINDOW_S)
+            if live is not None and (not live.alive or live.signature != sig or stale or fresh):
+                live.close()
+                live = self._live = None
+                if stale or fresh:
+                    self.reset_session()
+            if live is None:
+                resume = None if fresh else self.resume_id()
+                cmd = build_command(claude, model=sig[1], mcp_config_path=str(self._mcp_path),
+                                    system_prompt=sig[3], resume_id=resume, effort=sig[2], live=True)
+                try:
+                    live = self._live = LiveSession(cmd, str(self._workdir), sig, bool(resume))
+                except OSError:
+                    return None
+            return live
+
+    def warm(self) -> None:
+        """Open the session ahead of time so the first task starts quickly.
+        Safe to call often (it does nothing when the session is ready)."""
+        if self._live_enabled() and not self._busy:
+            self._ensure_live()
+
+    def inject(self, text: str, context: dict | None = None) -> bool:
+        """Give the running task a new message from the user (a change of
+        plan). Returns False when nothing is running or it could not be sent."""
+        live = self._live
+        if not (self._busy and live is not None and live.alive and not self._stopping):
+            return False
+        self._injected = True
+        return live.send("The user just said (while you were working): " + text.strip())
 
     def run(
         self,
@@ -483,12 +642,90 @@ class Brain:
         prompt = prompts.build_task(task, ctx)
         model = getattr(self.settings, "model", "") or DEFAULT_MODEL
 
+        if self._live_enabled():
+            outcome = self._run_live(prompt, model, on_event)
+            if outcome != "fallback":
+                return
         resume = self.resume_id()
         outcome = self._attempt(claude, model, prompt, resume, on_event)
         if outcome == "resume_failed" and not self._stopping:
             # The old session could not be continued: start a new one.
             self.reset_session()
             self._attempt(claude, model, prompt, None, on_event)
+
+    def _run_live(self, prompt: str, model: str, on_event: Callable[[Event], None],
+                  retried: bool = False) -> str:
+        """Run one task in the open session. Returns "ok", "error", "stopped",
+        or "fallback" when the session could not be used at all."""
+        live = self._ensure_live()
+        if live is None:
+            return "fallback"
+        was_resumed = live.resumed and not live.used
+        live.drain()
+        self._injected = False
+        self._emit(on_event, Event("start", "", {"resumed": live.used or live.resumed,
+                                                  "model": model, "live": True}))
+        if not live.send(prompt):
+            live.close()
+            if retried:
+                return "fallback"
+            return self._run_live(prompt, model, on_event, retried=True)
+
+        while True:
+            ev = live.events.get()
+            if ev is None:                      # the process ended
+                if live.parser.session_id:
+                    self._session_id = live.parser.session_id
+                with self._live_lock:
+                    if self._live is live:
+                        self._live = None
+                if self._stopping:
+                    self._emit(on_event, Event("stopped", "Stopped."))
+                    return "stopped"
+                err = "\n".join(live.stderr_tail).strip()
+                if was_resumed and not retried and _looks_like_resume_failure(err):
+                    self.reset_session()
+                    return self._run_live(prompt, model, on_event, retried=True)
+                if live.parser.auth_error or _is_auth_error({"result": err}):
+                    self._emit(on_event, Event("error", AUTH_HINT, {"auth": True}))
+                    return "error"
+                msg = err.splitlines()[-1] if err else "Claude Code stopped unexpectedly."
+                self._emit(on_event, Event("error", msg))
+                return "error"
+            if ev.kind == "init":
+                continue
+            is_result = ev.kind in ("done", "error") and "num_turns" in (ev.data or {})
+            if not is_result:
+                self._emit(on_event, ev)
+                if ev.kind == "error":          # the tool server failed to start
+                    live.close()
+                    return "error"
+                continue
+            if live.parser.session_id:
+                self._session_id = live.parser.session_id
+            if was_resumed and not retried and ev.kind == "error" \
+                    and result_is_resume_failure(live.parser.result):
+                live.close()
+                self.reset_session()
+                return self._run_live(prompt, model, on_event, retried=True)
+            if self._injected and ev.kind == "done":
+                # A message sent at the very end may start one more turn.
+                self._injected = False
+                try:
+                    nxt = live.events.get(timeout=1.0)
+                except queue.Empty:
+                    nxt = Event("none")
+                if nxt is not None and nxt.kind == "init":
+                    if ev.text.strip():
+                        self._emit(on_event, Event("text", ev.text))
+                    continue
+                if nxt is None:
+                    live.events.put(None)
+            if self._stopping:
+                self._emit(on_event, Event("stopped", "Stopped."))
+                return "stopped"
+            self._emit(on_event, ev)
+            return "ok" if ev.kind == "done" else "error"
 
     def _attempt(
         self,
@@ -596,10 +833,18 @@ class Brain:
         self._emit(on_event, Event("error", msg, {"returncode": proc.returncode}))
         return "error"
 
+    def close(self) -> None:
+        """Close the open session (if any)."""
+        with self._live_lock:
+            live, self._live = self._live, None
+        if live is not None:
+            live.close()
+
     def _cleanup(self) -> None:
         proc = self._proc
         if proc is not None:
             kill_tree(proc)
+        self.close()
         shutil.rmtree(self._root, ignore_errors=True)
 
 

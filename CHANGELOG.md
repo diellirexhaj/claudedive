@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- One Claude Code process stays open between tasks (`keep_session`): tasks
+  start in about a second, and a change spoken mid-task is handed to the
+  running task instead of restarting it.
 - Faster: low effort by default, smaller screenshots, shorter settle and
   pointer times, no screenshot after steps that do not need one, and only
   mouse and keyboard steps wait for the user's hands to be still (0.5 s).

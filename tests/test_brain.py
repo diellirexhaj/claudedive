@@ -344,3 +344,45 @@ def test_build_task_window_as_string_and_clipping():
     out = prompts.build_task("go", {"active_window": "Notepad", "selected_text": "a" * 10000})
     assert "Notepad" in out
     assert len(out) < 6000
+
+
+def test_live_session_runs_several_tasks_in_one_process(tmp_path, monkeypatch):
+    """With keep_session on, tasks go to one long-lived process, one JSON line each."""
+    import json as _json
+    import sys as _sys
+
+    from claudedive import brain as brainmod
+
+    fake = tmp_path / "fake_claude.py"
+    fake.write_text(
+        "import json, os, sys\n"
+        "for line in sys.stdin:\n"
+        "    text = json.loads(line)['message']['content'][0]['text']\n"
+        "    print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': 's1', 'tools': []}), flush=True)\n"
+        "    print(json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'num_turns': 1,\n"
+        "                      'session_id': 's1', 'result': 'pid %d got: %s' % (os.getpid(), text)}), flush=True)\n",
+        encoding="utf-8")
+    monkeypatch.setattr(brainmod, "find_claude", lambda settings=None: "claude")
+    monkeypatch.setattr(brainmod, "build_command", lambda *a, **k: [_sys.executable, str(fake)])
+
+    class S:
+        model = "m"
+        effort = ""
+        keep_session = True
+        custom_instructions = ""
+
+    b = brainmod.Brain(S())
+    try:
+        seen = []
+        b.run("first", seen.append)
+        b.run("second", seen.append)
+        done = [e.text for e in seen if e.kind == "done"]
+        assert len(done) == 2 and done[0].endswith("got: first") and done[1].endswith("got: second")
+        assert done[0].split()[1] == done[1].split()[1]          # same process both times
+        starts = [e for e in seen if e.kind == "start"]
+        assert starts[0].data["live"] and starts[1].data["resumed"]
+        assert b.inject("too late") is False                     # nothing is running
+        assert b.session_id == "s1"
+    finally:
+        b.close()
+    assert _json  # keep the import used

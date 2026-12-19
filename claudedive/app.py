@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import os
 import threading
 import time
 from typing import Any, Callable
@@ -240,6 +241,9 @@ class ClaudeDiveApp(QObject):
         # the speech model may still be downloading: keep checking
         self._mic_timer = QTimer(self, interval=3000, timeout=self._check_mic)
         self._mic_timer.start()
+        self._warm_timer = QTimer(self, interval=60000, timeout=self._warm_brain)
+        self._warm_timer.start()
+        self._warm_brain()
 
     def _check_mic(self) -> None:
         ok = bool(self._listener and self._listener.available)
@@ -264,8 +268,22 @@ class ClaudeDiveApp(QObject):
         except OSError:
             pass
 
+    def _warm_brain(self) -> None:
+        """Keep the Claude session open and ready (cheap when it already is)."""
+        warm = getattr(self._brain, "warm", None)
+        if "PYTEST_CURRENT_TEST" in os.environ:
+            return
+        if warm is not None and not self.busy:
+            threading.Thread(target=warm, name="claudedive-warm", daemon=True).start()
+
     def quit(self) -> None:
         self.stop()
+        try:
+            close = getattr(self._brain, "close", None)
+            if close is not None:
+                close()
+        except Exception:
+            pass
         try:
             if self.server:
                 self.server.stop()
@@ -413,7 +431,14 @@ class ClaudeDiveApp(QObject):
             if low in STOP_WORDS:
                 self.stop()
                 return
-            # follow-up: stop the current run, then start this one
+            # a change of plan: hand it to the running task if possible
+            inject = getattr(self._brain, "inject", None)
+            if inject is not None and inject(t):
+                self.overlay.caption("Got it: " + t)
+                self.pill.set_text(t)
+                self._listen_during_task()
+                return
+            # otherwise stop the current run, then start this one
             self._pending = t
             self.stop(keep_pending=True)
             return

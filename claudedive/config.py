@@ -32,6 +32,7 @@ class Settings:
     whisper_model: str = "small.en"  # writes the command text; "" = Vosk only
     max_screenshot_width: int = 1280
     effort: str = "low"             # Claude Code --effort; "" = its default
+    keep_session: bool = True       # keep one Claude Code process open (faster)
     listen_during_tasks: bool = True   # speak a change at any time, no wake word
     conversation_seconds: float = 20.0  # keep listening this long after a task
     command_timeout: float = 30.0   # seconds a run_command may take

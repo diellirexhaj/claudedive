@@ -193,6 +193,7 @@ changed from the tray menu. Defaults:
   "command_timeout": 30.0,
   "max_screenshot_width": 1280,
   "effort": "low",
+  "keep_session": true,
   "listen_during_tasks": true,
   "conversation_seconds": 20.0,
   "claude_path": "",
@@ -213,6 +214,7 @@ changed from the tray menu. Defaults:
 | `stt_model` | Offline speech model that spots the wake word |
 | `whisper_model` | Whisper model that writes the command text (`base.en` is faster, `small.en` more accurate, empty turns Whisper off) |
 | `command_timeout` | Seconds a command run by the agent may take |
+| `keep_session` | Keep one Claude Code process open between tasks, so each task starts in about a second and a spoken change reaches the running task |
 | `effort` | Claude Code effort level (`low` is fastest; `medium`, `high`, or empty for its default) |
 | `listen_during_tasks` | Keep the microphone open while a task runs, so you can say a change or "stop" without the wake word |
 | `conversation_seconds` | How long to keep listening for a follow-up after a task ends (0 turns it off) |
