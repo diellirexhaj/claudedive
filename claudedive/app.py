@@ -32,6 +32,10 @@ TOOL_LABELS = {
     "wait": "Waiting for the screen",
     "point_at": "Pointing",
     "annotate": "Marking the screen",
+    "run_command": "Running a command",
+    "list_windows": "Checking open windows",
+    "focus_window": "Switching window",
+    "read_window": "Reading the window",
     "clear_annotations": "Clearing marks",
     "say": "",
 }

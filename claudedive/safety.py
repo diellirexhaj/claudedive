@@ -93,6 +93,50 @@ _ALIASES = {
 _MOD_ORDER = {"ctrl": 0, "alt": 1, "shift": 2, "win": 3}
 
 
+# PowerShell/cmd commands that change, remove, install, send or expose something.
+# Anything matching needs the user's OK; plain reading and launching does not.
+_RISKY_COMMAND = re.compile(
+    r"(?<![\w.-])(remove-item|rm|rmdir|rd|del|erase|ri|clear-content|clear-recyclebin|format-volume|"
+    r"format|diskpart|clear-disk|remove-\w+|uninstall-\w+|stop-process|kill|taskkill|spps|"
+    r"stop-computer|restart-computer|shutdown|logoff|stop-service|restart-service|"
+    r"set-service|new-service|sc|set-content|add-content|out-file|sc\.exe|tee-object|"
+    r"move-item|mv|move|rename-item|ren|copy-item|cp|copy|xcopy|robocopy|new-item|ni|mkdir|md|"
+    r"set-itemproperty|new-itemproperty|set-item|reg|regedit|set-executionpolicy|"
+    r"invoke-expression|iex|invoke-command|icm|invoke-webrequest|iwr|invoke-restmethod|irm|"
+    r"curl|wget|start-bitstransfer|bitsadmin|certutil|net|netsh|schtasks|\w+-scheduledtask\w*|"
+    r"set-\w+|enable-\w+|disable-\w+|install-\w+|add-\w+|new-\w+|register-\w+|"
+    r"unregister-\w+|update-\w+|expand-archive|compress-archive|"
+    r"winget|choco|scoop|pip|pip3|npm|npx|pnpm|yarn|msiexec|dism|sfc|bcdedit|wsl|ssh|scp|"
+    r"git|gh|docker|cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|"
+    r"cmdkey|vaultcmd|takeown|icacls|attrib|cipher|mklink|subst|runas|send-mailmessage)(?![\w-])",
+    re.I,
+)
+# Harmless members of the broad set-/new-/add- families above.
+_SAFE_COMMAND = re.compile(r"\b(set-location|set-clipboard|set-variable|new-object|new-timespan|"
+                           r"add-type|add-member|new-guid|set-strictmode)\b", re.I)
+_COMMAND_OPERATORS = re.compile(r"(?<![0-9>])>{1,2}(?!&)|-encodedcommand|-enc\b|-verb\s+runas|\[system\.io\.file\]::"
+                                r"(write|delete|move|copy)|\.delete\(|::start\(", re.I)
+_SECRET_COMMAND = re.compile(r"login data|cookies|\.ssh|id_rsa|credential|password|passwd|token|secret|"
+                             r"\.env\b|wallet|keychain|\\sam\b|lsass|\.aws|\.kube", re.I)
+
+
+def classify_command(command: str) -> tuple[bool, str]:
+    """Whether a shell command needs the user's OK, and why."""
+    c = command or ""
+    if _SECRET_COMMAND.search(c):
+        return True, "This command touches passwords, keys or other private data"
+    if _COMMAND_OPERATORS.search(c):
+        return True, "This command writes to a file or runs with extra rights"
+    if re.search(r"[\\/][^\s'\"|;]*\.(exe|bat|cmd|ps1|msi|vbs|js|reg|lnk|py|scr|jar)\b", c, re.I) \
+            or re.search(r"(^|[;|{(])\s*&\s*['\"($]", c):
+        return True, "This command runs a program or script from a file"
+    stripped = _SAFE_COMMAND.sub(" ", c)
+    m = _RISKY_COMMAND.search(stripped)
+    if m:
+        return True, f"This command can change, remove, install or send something ({m.group(0).lower()})"
+    return False, ""
+
+
 def normalize_chord(chord: str) -> str:
     """``"Control + Shift + Esc"`` -> ``"ctrl+shift+escape"`` (modifiers first, fixed order)."""
     parts = [p.strip().lower() for p in chord.replace(" ", "").split("+") if p.strip()]
@@ -159,6 +203,9 @@ def classify(action: str, text: str = "", target: str = "") -> tuple[bool, str]:
         if any(c in ("enter", "ctrl+enter") for c in chords) and _SECRET_CONTEXT.search(target):
             return True, "Pressing Enter here may sign in or pay"
         return False, ""
+
+    if action == "run_command":
+        return classify_command(text)
 
     if action == "open_app":
         t = target.strip().strip('"').strip()

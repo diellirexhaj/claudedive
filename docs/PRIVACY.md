@@ -36,6 +36,12 @@ The only network traffic ClaudeDive causes is:
    `stt_model`), the offline model `vosk-model-small-en-us-0.15` is downloaded
    from the Vosk project's public model server. Only the model file is fetched;
    nothing about you is sent beyond a normal web request.
+3. **The Whisper model download.** On first run with `whisper_model` set
+   (default `small.en`, about 480 MB), the model is downloaded from Hugging
+   Face into `~/.claudedive/models/whisper`. Transcription itself runs on your
+   PC; audio is never uploaded.
+4. **Command output.** When the agent runs a command, the text the command
+   prints is sent to Anthropic as part of the task, like the screenshots.
 
 ## What is stored on your computer
 

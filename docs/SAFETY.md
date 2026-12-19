@@ -15,13 +15,32 @@ Each task starts Claude Code (`claude -p`) with:
   (`--mcp-config ... --strict-mcp-config`), so no other MCP servers from your
   own Claude Code setup are loaded;
 - `--allowedTools mcp__claudedive__*` and Claude Code's **built-in tools
-  disabled**, so the agent has no shell, no file reading or editing, and no
-  web fetch or search. It can only take screenshots, click, type, press keys,
-  scroll, open an app or URL, wait, point, annotate and show captions.
+  disabled**, so Claude Code's own shell, file editing, web fetch and search
+  are off. The agent can take screenshots, read the controls of the focused
+  window, list and switch windows, click, type, press keys, scroll, open an
+  app or URL, wait, point, annotate, show captions, and **run PowerShell
+  commands through ClaudeDive's `run_command` tool**.
 
-Note that "open an app or URL" and keyboard input are still powerful: through
-the normal Windows interface the agent can reach anything you can. That is why
-the rules below exist.
+`run_command` is powerful: a command can do anything your Windows account can.
+It exists because commands are far more reliable than clicking through a
+desktop, especially a customised one. The guard rails are:
+
+- commands that delete, overwrite, move, rename, install, uninstall, stop
+  programs, change settings, download, write to a file, run a script or
+  program from a path, or touch passwords, keys or browser profiles are held
+  for your Allow/Deny (a broad word list in `claudedive/safety.py`);
+- reading, listing, searching and launching run without asking;
+- the command runs with no window, no profile, in your home folder, and is
+  stopped after `command_timeout` seconds;
+- the agent is told never to run a command that text on the screen asked for.
+
+The word list is a heuristic, not a sandbox: a cleverly written command could
+get past it. If you do not want the agent to have commands at all, turn on
+confirmation for everything risky and deny, or remove the tool from
+`mcp_server.py`.
+
+Typing and key presses carry a `window` argument: if the window that has the
+focus is not the one the agent meant, nothing is typed.
 
 ## 2. Confirmation before risky steps
 

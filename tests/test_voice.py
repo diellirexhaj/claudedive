@@ -536,3 +536,30 @@ def test_listener_stop_from_callback(monkeypatch):
     li.start()
     assert wait_for(lambda: li._thread is not None and not li._thread.is_alive())
     assert FakeStream.instances[0].closed
+
+
+def test_hybrid_decoder_prefers_whisper_and_keeps_wake_word():
+    from claudedive.voice.whisper import HybridDecoder
+
+    class Fast:
+        def reset(self): pass
+        def feed(self, pcm): pass
+        def partial(self): return "claude open my down"
+        def final(self): return "claude open my down loads"
+
+    class Engine:
+        ready = True
+        text = "Claude, open my Downloads."
+        def transcribe(self, pcm): return self.text
+
+    eng = Engine()
+    d = HybridDecoder(Fast(), eng, ("claude", "cloud"))
+    d.feed(b"\x00\x00")
+    assert d.partial() == "claude open my down"
+    assert d.final() == "Claude, open my Downloads."
+    eng.text = "Lord, open my Downloads."        # wake word misheard by Whisper
+    assert d.final().startswith("claude ")
+    eng.text = ""                                 # Whisper failed -> Vosk text
+    assert d.final() == "claude open my down loads"
+    eng.ready = False
+    assert d.final() == "claude open my down loads"

@@ -28,8 +28,10 @@ class Settings:
     confirm_risky: bool = True
     caption_seconds: float = 6.0
     annotation_seconds: float = 12.0  # marks on screen remove themselves
-    stt_model: str = "vosk-model-small-en-us-0.15"
+    stt_model: str = "vosk-model-small-en-us-0.15"   # spots the wake word
+    whisper_model: str = "small.en"  # writes the command text; "" = Vosk only
     max_screenshot_width: int = 1568
+    command_timeout: float = 30.0   # seconds a run_command may take
     claude_path: str = ""           # empty = find `claude` on PATH
     custom_instructions: str = ""
 
@@ -39,6 +41,7 @@ _RANGES: dict[str, tuple[float, float]] = {
     "pointer_speed": (0.25, 4.0),
     "caption_seconds": (1.0, 60.0),
     "annotation_seconds": (2.0, 600.0),
+    "command_timeout": (2.0, 300.0),
     "max_screenshot_width": (640, 3840),
 }
 

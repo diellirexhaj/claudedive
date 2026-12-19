@@ -173,6 +173,8 @@ changed from the tray menu. Defaults:
   "caption_seconds": 6.0,
   "annotation_seconds": 12.0,
   "stt_model": "vosk-model-small-en-us-0.15",
+  "whisper_model": "small.en",
+  "command_timeout": 30.0,
   "max_screenshot_width": 1568,
   "claude_path": "",
   "custom_instructions": ""
@@ -189,7 +191,9 @@ changed from the tray menu. Defaults:
 | `confirm_risky` | Ask before risky steps. **Leave this on.** |
 | `caption_seconds` | How long text captions stay on screen |
 | `annotation_seconds` | How long circles, boxes, arrows and labels stay before they remove themselves |
-| `stt_model` | Offline speech model name |
+| `stt_model` | Offline speech model that spots the wake word |
+| `whisper_model` | Whisper model that writes the command text (`base.en` is faster, `small.en` more accurate, empty turns Whisper off) |
+| `command_timeout` | Seconds a command run by the agent may take |
 | `max_screenshot_width` | Screenshots are scaled down to this width before sending |
 | `claude_path` | Full path to `claude` if it is not on your PATH (empty = search PATH) |
 | `custom_instructions` | Extra instructions added to every task, for example "I use Firefox" |
@@ -208,8 +212,10 @@ changed from the tray menu. Defaults:
 ClaudeDive is one PySide6 app (pill, overlay, confirmation card, tray, voice
 listener) plus a small MCP server. For each task it starts
 `claude -p` with a temporary MCP configuration that only allows the
-ClaudeDive tools (`screenshot`, `click`, `type_text`, `press_keys`, `scroll`,
-`open_app`, `point_at`, `annotate`, `say`, ...). Claude Code plans the steps
+ClaudeDive tools (`run_command`, `open_app`, `read_window`, `list_windows`,
+`focus_window`, `screenshot`, `click`, `type_text`, `press_keys`, `scroll`,
+`point_at`, `annotate`, `say`, ...). The agent is told to use commands first,
+then the real controls of the window, and screenshots last. Claude Code plans the steps
 and calls those tools; each tool asks the app to animate the pointer, checks
 for stop/pause and confirmation, performs the input, and returns a fresh
 screenshot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

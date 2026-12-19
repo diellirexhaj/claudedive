@@ -41,7 +41,8 @@ FILLERS = frozenset({"hey", "hi", "hello", "ok", "okay", "yo", "oh", "so", "um",
 WAKE_TABLE: dict[str, dict[str, tuple[str, ...]]] = {
     "claude": {
         "spot": ("claude",),
-        "accept": ("claude", "claud", "clawed", "clod", "cloud", "claudia", "clyde"),
+        "accept": ("claude", "claud", "clawed", "clawd", "clod", "cloud", "claudia", "clyde",
+                   "klaud", "klaude", "claudie"),
     },
 }
 

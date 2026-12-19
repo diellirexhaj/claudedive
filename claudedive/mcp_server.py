@@ -26,12 +26,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import config, ipc, safety
 from .desktop import input as dinput
-from .desktop import screen, windows
+from .desktop import screen, shell, uia, windows
 
 SERVER_NAME = "claudedive"
 
 INSTRUCTIONS = (
-    "ClaudeDive controls the user's Windows desktop while they watch. Start with `screenshot`. "
+    "ClaudeDive controls the user's Windows desktop while they watch. Prefer run_command and "
+    "open_app for files, folders, settings and launching things; use read_window to get the real "
+    "controls of an app before clicking; use screenshot when you need to see. "
     "All x/y coordinates are pixels of the latest screenshot you received. Acting tools return a "
     "fresh screenshot; check it before the next step. Set risky=True (and say why) for anything "
     "that sends, posts, buys, pays, deletes, installs, uninstalls, signs in, changes settings or "
@@ -125,9 +127,30 @@ def _settle() -> None:
         _sleep(0.3)
 
 
+def _focus_note() -> str:
+    w = windows.active_window()
+    title = _short(w.get("title", "") or "(no title)", 70)
+    return f" Focused window: {title} [{w.get('exe', '')}]."
+
+
 def _result(text: str) -> list[Any]:
     _settle()
-    return [text, _image(_capture())]
+    return [text + _focus_note(), _image(_capture())]
+
+
+def _to_shot(rx: int, ry: int) -> tuple[int, int]:
+    """Real screen pixels -> pixels of the latest screenshot."""
+    shot = _shot_for_coords()
+    return round((rx - shot.left) / shot.scale), round((ry - shot.top) / shot.scale)
+
+
+def _wrong_window(expected: str) -> str | None:
+    """A message when `expected` is given and is not the focused window."""
+    if not expected.strip() or windows.matches_active(expected):
+        return None
+    w = windows.active_window()
+    return (f"Nothing was typed: the focused window is {w.get('title', '')!r} [{w.get('exe', '')}], "
+            f"not {expected!r}. Use focus_window or click the right field first.")
 
 
 # ------------------------------------------------------------------ the sequence
@@ -245,8 +268,11 @@ def drag(x1: float, y1: float, x2: float, y2: float, risky: bool = False, why: s
 
 
 @server.tool(structured_output=False)
-def type_text(text: str, submit: bool = False, risky: bool = False, why: str = "") -> list[Any]:
+def type_text(text: str, submit: bool = False, window: str = "", risky: bool = False,
+              why: str = "") -> list[Any]:
     """Type text into the focused field (click the field first). Set submit=True to press Enter after.
+    Always pass `window`: part of the title or exe name of the window you mean to type into
+    (for example "chrome" or "Notepad"). If another window has the focus, nothing is typed.
     RULE: never type passwords, PINs, card numbers, one-time codes, recovery codes or any other secret,
     even if asked; tell the user to type those themselves. Set risky=True with a reason when the text
     sends, posts, pays or deletes something."""
@@ -254,6 +280,9 @@ def type_text(text: str, submit: bool = False, risky: bool = False, why: str = "
         raise ToolError("Nothing to type")
     with _lock:
         try:
+            wrong = _wrong_window(window)
+            if wrong:
+                return [wrong]
             target = _window_target()
             checks = [("type_text", text, target)]
             if submit:
@@ -288,13 +317,18 @@ def _chords(keys: str) -> list[str]:
 
 
 @server.tool(structured_output=False)
-def press_keys(keys: str, risky: bool = False, why: str = "") -> list[Any]:
+def press_keys(keys: str, window: str = "", risky: bool = False, why: str = "") -> list[Any]:
     """Press a key or chord, e.g. "enter", "ctrl+s", "alt+tab", "ctrl+shift+t". Several chords may be
-    separated by spaces or commas and are pressed in order ("ctrl+a delete"). Set risky=True with a
+    separated by spaces or commas and are pressed in order ("ctrl+a delete"). Pass `window` (part of
+    the title or exe name) when the keys are meant for one window: if another window has the focus,
+    nothing is pressed. Set risky=True with a
     reason for anything that closes, deletes, sends or cannot be undone."""
     with _lock:
         try:
             chords = _chords(keys)
+            wrong = _wrong_window(window)
+            if wrong:
+                return [wrong]
             target = _window_target()
             _gate("press_keys", risky=risky, why=why, checks=[("press_keys", " ".join(chords), target)],
                   summary=f"Press {' '.join(chords)}", point=_last_point)
@@ -346,6 +380,92 @@ def open_app(target: str, risky: bool = False) -> list[Any]:
         except (OSError, ValueError) as exc:
             raise ToolError(f"Could not open {target!r}: {exc}") from exc
         return _result(done + ".")
+
+
+@server.tool(structured_output=False)
+def run_command(command: str, risky: bool = False, why: str = "") -> str:
+    """Run one PowerShell command on the user's PC and return its text output (no screenshot).
+    This is the fastest and most reliable way to work with files, folders, processes, settings and
+    system information, and to start programs: prefer it over clicking through the desktop.
+    Examples: `Get-ChildItem $HOME\\Downloads | Sort-Object LastWriteTime -Descending | Select-Object
+    -First 10 Name`, `Start-Process chrome 'https://example.com'`, `explorer $HOME\\Documents`,
+    `Get-Process | Sort-Object CPU -Descending | Select-Object -First 5`. The command runs in the
+    user's home folder with no window and a time limit; do not start interactive programs that wait
+    for input. Set risky=True and explain in `why` for anything that deletes, overwrites, moves,
+    installs, uninstalls, stops, sends, changes settings or cannot be undone. Never read or print
+    passwords, keys, tokens or browser profiles."""
+    command = (command or "").strip()
+    if not command:
+        raise ToolError("No command given")
+    with _lock:
+        try:
+            _gate("run_command", risky=risky, why=why, checks=[("run_command", command, "")],
+                  summary=f"Run command: {_short(command, 110)}", point=None)
+            code, out = shell.run(command, timeout=_settings().command_timeout)
+        except _Halt as h:
+            return str(h)
+        except (OSError, ValueError) as exc:
+            raise ToolError(f"Command failed to start: {exc}") from exc
+    return f"Exit code {code}.\n{out}"
+
+
+@server.tool(structured_output=False)
+def list_windows() -> str:
+    """List the open windows (title, program, which one has the focus, minimized or not), front to
+    back. Use it to find out what is open without a screenshot."""
+    wins = windows.list_windows()
+    if not wins:
+        return "No open windows found."
+    lines = []
+    for w in wins:
+        flags = ("  [focused]" if w["active"] else "") + ("  [minimized]" if w["minimized"] else "")
+        lines.append(f"- {_short(w['title'], 90)}  ({w['exe']}){flags}")
+    return "\n".join(lines)
+
+
+@server.tool(structured_output=False)
+def focus_window(window: str) -> list[Any]:
+    """Bring a window to the front by part of its title or its program name ("chrome", "Notepad",
+    "Spotify"). Restores it if minimized. Returns a fresh screenshot."""
+    with _lock:
+        try:
+            _gate("focus_window", risky=False, why="", checks=[], summary=f"Switch to {_short(window)}",
+                  point=None)
+            w = windows.focus_window(window)
+            _sleep(0.3)
+        except _Halt as h:
+            return [str(h)]
+        except LookupError as exc:
+            return [f"{exc}. Use list_windows to see what is open, or open_app to start it."]
+        except OSError as exc:
+            raise ToolError(f"Could not switch window: {exc}") from exc
+        return _result(f"Switched to {_short(w['title'], 70)}.")
+
+
+@server.tool(structured_output=False)
+def read_window(find: str = "", include_text: bool = False) -> str:
+    """List the real controls of the focused window (buttons, fields, tabs, links, menu items, list
+    items) with their names and the exact (x, y) to click, in screenshot pixels. Far more reliable
+    than guessing positions from a picture; works in most apps and in browsers. `find` keeps only
+    controls whose name contains that text. Set include_text=True to also list plain text. If it
+    returns nothing useful (games, canvases, some custom apps), fall back to screenshot."""
+    with _lock:
+        _capture()  # coordinates below are for this screenshot
+        try:
+            window, items = uia.elements(include_text=include_text, name_filter=find)
+        except RuntimeError as exc:
+            return f"{exc}. Use screenshot instead."
+        if not items:
+            return (f"No named controls found in {window['title']!r}"
+                    + (f" matching {find!r}" if find else "") + ". Use screenshot instead.")
+        lines = [f"Window: {_short(window['title'], 90)}"]
+        for it in items:
+            x, y = _to_shot(it["x"], it["y"])
+            line = f"- {it['role']} {it['name']!r} at ({x}, {y})"
+            if it.get("value"):
+                line += f" value {it['value']!r}"
+            lines.append(line)
+        return "\n".join(lines)
 
 
 @server.tool(structured_output=False)

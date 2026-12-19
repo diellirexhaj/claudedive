@@ -171,6 +171,6 @@ on first start without a pinned checksum. Expect more RAM and CPU.
 | Pill says the microphone is unavailable | Windows Settings → Privacy & security → Microphone → allow desktop apps. Check the default input device in Sound settings. |
 | Wake word not heard | Say "Claude" clearly at the start of the sentence. Check the level meter moves when you talk; if it barely moves, raise the input volume in Sound settings. |
 | It wakes up by mistake | Usually TV or video in the room. Mute the mic, or pick a longer wake word. |
-| Commands are misheard | The small model is tuned for speed. Speak a little slower, or switch `stt_model` to a larger English model. Or use the text box. |
+| Commands are misheard | The command text comes from Whisper (`whisper_model`, default `small.en`). Check that `faster-whisper` is installed; try `medium.en` for more accuracy at the cost of speed. Or use the text box. |
 | Model download fails | Needs a connection to alphacephei.com once. A checksum error means the download was damaged or changed; delete any leftover `.part` files in `~/.claudedive/models/` and retry. |
 | See what was recognised | Set `CLAUDEDIVE_LOG_WORDS=1` before starting. |

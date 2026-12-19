@@ -183,6 +183,7 @@ class Listener:
             decoder = VoskDecoder(model)
             for d in (spotter, decoder):
                 d.rec.SetWords(False)
+            decoder = self._with_whisper(decoder, _accept)
             self._core = VoiceCore(spotter, decoder, wake, self.on_wake,
                                    self.on_partial, self.on_command, self.on_level)
             self._model = model
@@ -191,6 +192,23 @@ class Listener:
         except Exception as exc:
             log.warning("speech model unavailable (%s); voice is off for now", exc)
             return False
+
+    def _with_whisper(self, decoder: Any, accept: Any) -> Any:
+        """Wrap the free-form decoder so Whisper writes the final command text."""
+        name = getattr(self.settings, "whisper_model", "small.en")
+        if not name:
+            return decoder
+        try:
+            from . import whisper
+            if not whisper.available():
+                log.info("faster-whisper is not installed; using the small speech model")
+                return decoder
+            engine = whisper.WhisperEngine(name)
+            engine.load_async()
+            return whisper.HybridDecoder(decoder, engine, accept)
+        except Exception as exc:
+            log.warning("whisper setup failed (%s)", exc)
+            return decoder
 
     def _open_stream(self) -> bool:
         try:

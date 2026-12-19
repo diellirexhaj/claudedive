@@ -28,6 +28,8 @@ dependencies = [
     "pillow",
     "mcp",
     "numpy",
+    "faster-whisper",
+    "uiautomation",
 ]
 
 [project.optional-dependencies]

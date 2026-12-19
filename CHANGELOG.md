@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Whisper (`faster-whisper`, local) writes the spoken command; Vosk only spots
+  the wake word and shows the live text.
+- `run_command` (PowerShell, with confirmation for risky commands),
+  `list_windows`, `focus_window` and `read_window` (real controls of the
+  focused window through UI Automation).
+- `window` argument on `type_text` and `press_keys`: nothing is typed when
+  another window has the focus.
+- On-screen marks remove themselves after `annotation_seconds`.
+
+### Changed
+
+- The agent's instructions now prefer commands, then window controls, then
+  screenshots, and no longer assume a standard Windows desktop.
+- The mascot is a fan drawing of the Claude Code terminal figure.
+
 ## [0.1.0] - 2026-12-19
 
 First public, experimental release.

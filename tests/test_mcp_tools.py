@@ -17,7 +17,8 @@ from claudedive.desktop import screen, windows
 ROOT = Path(__file__).resolve().parents[1]
 
 EXPECTED_TOOLS = {"screenshot", "click", "drag", "type_text", "press_keys", "scroll", "open_app",
-                  "wait", "point_at", "annotate", "clear_annotations", "say"}
+                  "wait", "point_at", "annotate", "clear_annotations", "say",
+                  "run_command", "list_windows", "focus_window", "read_window"}
 
 
 def _jpeg(w=8, h=8):
