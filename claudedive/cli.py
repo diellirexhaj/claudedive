@@ -43,6 +43,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--json", action="store_true", help="print events as JSON lines")
 
     sub.add_parser("mcp", help="run the MCP tool server on stdio (used by Claude Code)")
+    sub.add_parser("control", help="open the control window (start, restart, stop)")
+    sub.add_parser("start", help="start the app in the background")
+    sub.add_parser("stop", help="stop the app")
+    sub.add_parser("restart", help="restart the app")
+    sub.add_parser("status", help="say whether the app is running")
+    st = sub.add_parser("startup", help="start ClaudeDive when you sign in to Windows")
+    st.add_argument("state", choices=["on", "off", "status"])
+    sc = sub.add_parser("shortcuts", help="add or remove Desktop and Start-menu shortcuts")
+    sc.add_argument("state", choices=["install", "remove"])
 
     doc = sub.add_parser("doctor", help="check the setup")
     doc.add_argument(
@@ -353,6 +362,39 @@ def run_doctor(offline: bool = False, out: Callable[[str], None] = print) -> int
 # --------------------------------------------------------------------------
 
 
+def cmd_launcher(args: argparse.Namespace) -> int:
+    from claudedive import launcher
+
+    try:
+        if args.command == "status":
+            pid = launcher.running_pid()
+            print(f"ClaudeDive is running (process {pid})." if pid else "ClaudeDive is not running.")
+            return 0 if pid else 1
+        if args.command in ("start", "stop", "restart"):
+            ok = getattr(launcher, args.command)()
+            pid = launcher.running_pid()
+            print(f"ClaudeDive is running (process {pid})." if pid else "ClaudeDive is not running.")
+            return 0 if ok else 1
+        if args.command == "startup":
+            if args.state == "status":
+                on = launcher.startup_enabled()
+                print("Starts when you sign in." if on else "Does not start when you sign in.")
+                return 0
+            link = launcher.set_startup(args.state == "on")
+            print(f"Added {link}" if args.state == "on" else f"Removed {link}")
+            return 0
+        if args.state == "install":
+            for link in launcher.install_shortcuts():
+                print(f"Added {link}")
+        else:
+            launcher.remove_shortcuts()
+            print("Removed the shortcuts.")
+        return 0
+    except OSError as exc:
+        print(f"Failed: {exc}", file=sys.stderr)
+        return 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -374,5 +416,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return mcp_main() or 0
     if args.command == "doctor":
         return run_doctor(offline=args.offline)
+    if args.command == "control":
+        from claudedive.control import main as control_main
+
+        return control_main() or 0
+    if args.command in ("start", "stop", "restart", "status", "startup", "shortcuts"):
+        return cmd_launcher(args)
     parser.error(f"unknown command {args.command}")
     return 2

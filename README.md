@@ -97,6 +97,22 @@ be captured. The first start downloads the small offline speech model
 - **Confirmations:** when the Allow / Deny card appears, read the summary.
   If you do nothing for 60 seconds the step is denied.
 
+## Starting it, and starting with Windows
+
+```powershell
+claudedive shortcuts install   # Desktop and Start-menu shortcuts
+claudedive startup on          # start when you sign in (off to undo)
+claudedive control             # small window: Start, Restart, Stop
+claudedive start | stop | restart | status
+```
+
+<p align="center">
+  <img src="docs/img/control.png" alt="The ClaudeDive Control window with Start, Restart and Stop" width="340">
+</p>
+
+The shortcuts point at this checkout's Python environment, so re-run
+`claudedive shortcuts install` if you move the folder.
+
 ## How to stop it
 
 Any of these stop the current task immediately and end the Claude Code process:

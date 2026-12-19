@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
 - `window` argument on `type_text` and `press_keys`: nothing is typed when
   another window has the focus.
 - On-screen marks remove themselves after `annotation_seconds`.
+- `claudedive control` window (Start, Restart, Stop), `start`/`stop`/`restart`/
+  `status` commands, `shortcuts install` and `startup on`.
 
 ### Changed
 

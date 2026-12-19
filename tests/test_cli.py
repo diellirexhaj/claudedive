@@ -165,3 +165,35 @@ def test_speech_model_dir(tmp_path):
 
 def test_data_dir_check(tmp_path):
     assert cli.check_data_dir(tmp_path / "new").ok
+
+
+def test_launcher_status_and_stale_runtime(tmp_path, monkeypatch):
+    import json
+
+    from claudedive import config, launcher
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    assert launcher.running_pid() == 0
+    (tmp_path / "runtime.json").write_text(json.dumps({"port": 1, "token": "t", "pid": 999999999}))
+    assert launcher.running_pid() == 0          # stale file, dead process
+    import os
+    (tmp_path / "runtime.json").write_text(json.dumps({"port": 1, "token": "t", "pid": os.getpid()}))
+    assert launcher.running_pid() == os.getpid()
+
+
+def test_control_window_builds(monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from claudedive import control, launcher
+
+    monkeypatch.setattr(launcher, "startup_enabled", lambda: False)
+    monkeypatch.setattr(launcher, "running_pid", lambda: 0)
+    app = QApplication.instance() or QApplication([])
+    win = control.ControlWindow()
+    assert win.btn_start.isEnabled() and not win.btn_stop.isEnabled()
+    assert win.status.text() == "Not running"
+    win._timer.stop()
+    win.deleteLater()
+    assert app is not None
