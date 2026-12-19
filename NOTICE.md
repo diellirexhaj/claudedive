@@ -48,5 +48,8 @@ from the Qt Project at <https://code.qt.io/>.
 
 Claude is a trademark of Anthropic. Skydive and ChatGPT are trademarks of
 OpenAI. ClaudeDive is not affiliated with, endorsed by or sponsored by either
-company. The ClaudeDive mascot and pointer are original artwork created for
-this project and are covered by the project's MIT licence.
+company. The pointer is original artwork created for this project and is
+covered by the project's MIT licence. The mascot is a fan-made pixel drawing
+of the Claude Code terminal figure; that character belongs to Anthropic, is
+used here only to show which product this tool drives, and is not covered by
+the MIT licence.

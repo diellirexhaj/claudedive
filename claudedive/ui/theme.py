@@ -1,8 +1,8 @@
 """Palette, fonts and the ClaudeDive mascot.
 
-The mascot is an original pixel-art "minifigure" drawn for this project on a
-12 x 14 pixel grid: a stud on top of a blocky head, two dark eyes, a cream
-belt, arms with cream hands, and two legs. It is drawn in code (no image files
+The mascot is a fan-made pixel drawing of the small Claude Code terminal
+figure on a 14 x 9 pixel grid: a wide coral block with two eye slits, stubby
+arms and four legs. It is drawn in code (no image files
 are needed at runtime); `export_assets()` writes the SVG, PNG and ICO copies
 that live in ``claudedive/ui/assets``.
 """
@@ -52,37 +52,30 @@ def with_alpha(c: QColor, a: float) -> QColor:
 
 
 # ---------------------------------------------------------------- mascot
-# Legend: . empty | C coral | D dark coral (shade) | E eye (ink)
-#         W cream (hands, belt, eye glint) | L light coral (highlight)
-MASCOT_W, MASCOT_H = 12, 14
+# The Claude Code terminal figure: a wide coral block with two eye slits,
+# stubby arms and four legs. Legend: . empty | C coral | E eye (ink)
+MASCOT_W, MASCOT_H = 14, 9
 
 _BASE = [
-    "....DDDD....",  # 0  stud
-    "..LCCCCCCC..",  # 1  head
-    "..CCCCCCCC..",  # 2
-    "..CEWCCEWC..",  # 3  eyes (with glint)
-    "..CEECCEEC..",  # 4
-    "..CCCDDCCC..",  # 5  mouth
-    "...DCCCCD...",  # 6  chin
-    "....DDDD....",  # 7  neck
-    ".CCCCCCCCCC.",  # 8  shoulders
-    "CC.CCCCCC.CC",  # 9  arms + torso
-    "WW.DDDDDD.WW",  # 10 hands + belt
-    "...CC..CC...",  # 11 legs
-    "...CC..CC...",  # 12
-    "..DDD..DDD..",  # 13 feet
+    "..CCCCCCCCCC..",  # 0  head
+    "..CCCCCCCCCC..",  # 1
+    "..CCECCCCECC..",  # 2  eyes
+    "..CCECCCCECC..",  # 3
+    "CCCCCCCCCCCCCC",  # 4  arms
+    "CCCCCCCCCCCCCC",  # 5
+    "..CCCCCCCCCC..",  # 6  belly
+    "..C.C....C.C..",  # 7  legs
+    "..C.C....C.C..",  # 8
 ]
 
 _BLINK = list(_BASE)
-_BLINK[3] = "..CCCCCCCC.."
-_BLINK[4] = "..CEECCEEC.."
+_BLINK[2] = "..CCCCCCCCCC.."
 
 _WAVE = list(_BASE)  # arm raised on the viewer's right
-_WAVE[6] = "...DCCCCD.WW"
-_WAVE[7] = "....DDDD..CC"
-_WAVE[8] = ".CCCCCCCCCC."
-_WAVE[9] = "CC.CCCCCC..."
-_WAVE[10] = "WW.DDDDDD..."
+_WAVE[2] = "..CCECCCCECCCC"
+_WAVE[3] = "..CCECCCCECCCC"
+_WAVE[4] = "CCCCCCCCCCCC.."
+_WAVE[5] = "CCCCCCCCCCCC.."
 
 FRAMES = {"idle": _BASE, "blink": _BLINK, "wave": _WAVE}
 
@@ -156,9 +149,10 @@ def mascot_svg(frame: str = "idle") -> str:
         for c, ch in enumerate(row):
             if ch in hexes:
                 rects.append(f'  <rect x="{c}" y="{r}" width="1" height="1" fill="{hexes[ch]}"/>')
-    return ("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 12 14\" width=\"120\" height=\"140\" "
+    return (f"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {MASCOT_W} {MASCOT_H}\" "
+            f"width=\"{MASCOT_W * 10}\" height=\"{MASCOT_H * 10}\" "
             "shape-rendering=\"crispEdges\">\n"
-            "  <title>ClaudeDive mascot (original pixel minifigure)</title>\n"
+            "  <title>ClaudeDive mascot (fan drawing of the Claude Code figure)</title>\n"
             + "\n".join(rects) + "\n</svg>\n")
 
 

@@ -14,7 +14,8 @@ It is an independent, Windows-first take on the idea behind OpenAI's Skydive
 
 > **Not affiliated with Anthropic or OpenAI.** Claude is a trademark of
 > Anthropic. Skydive and ChatGPT are trademarks of OpenAI. ClaudeDive is a
-> community project; the mascot is original artwork made for this project.
+> community project; the mascot is a fan-made drawing of the Claude Code
+> terminal figure, which belongs to Anthropic.
 
 **Status: early and experimental (0.1.0).** Expect rough edges. Read the
 [warning](#read-this-before-you-use-it) below before you use it.

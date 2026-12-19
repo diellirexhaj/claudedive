@@ -39,7 +39,7 @@ as of December 2026. Where something is not publicly documented, it says
 | Input | "Talk or type" | Voice after "Claude", or type after the hotkey |
 | Listening state | "Listening" | "Listening", with a microphone level indicator |
 | Stop button | Yes | Yes |
-| Branding | ChatGPT Skydive logo | Original coral pixel-art minifigure mascot |
+| Branding | ChatGPT Skydive logo | Fan-made pixel drawing of the Claude Code figure |
 
 ## Acting on the screen
 

@@ -231,8 +231,8 @@ sees them.
 
 Look: warm Claude palette. Coral `#D97757`, cream `#F5F0E8`, ink `#1F1E1D`.
 The agent pointer is a coral arrow with a small rotating spark and a soft
-trail; it pulses on click. The mascot is an original pixel-art minifigure in
-coral, drawn for this project.
+trail; it pulses on click. The mascot is a fan-made pixel drawing of the
+Claude Code terminal figure, in coral.
 
 ## Stop and safety rules
 
