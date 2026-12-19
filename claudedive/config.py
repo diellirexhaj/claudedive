@@ -24,13 +24,16 @@ class Settings:
     wake_word: str = "claude"
     always_listen: bool = True      # microphone on from start, local only
     hotkey: str = "ctrl+shift+space"
-    pointer_speed: float = 1.0      # 0.25 slow .. 4.0 instant
+    pointer_speed: float = 2.5      # 0.25 slow .. 4.0 instant
     confirm_risky: bool = True
     caption_seconds: float = 6.0
     annotation_seconds: float = 12.0  # marks on screen remove themselves
     stt_model: str = "vosk-model-small-en-us-0.15"   # spots the wake word
     whisper_model: str = "small.en"  # writes the command text; "" = Vosk only
-    max_screenshot_width: int = 1568
+    max_screenshot_width: int = 1280
+    effort: str = "low"             # Claude Code --effort; "" = its default
+    listen_during_tasks: bool = True   # speak a change at any time, no wake word
+    conversation_seconds: float = 20.0  # keep listening this long after a task
     command_timeout: float = 30.0   # seconds a run_command may take
     claude_path: str = ""           # empty = find `claude` on PATH
     custom_instructions: str = ""
@@ -42,6 +45,7 @@ _RANGES: dict[str, tuple[float, float]] = {
     "caption_seconds": (1.0, 60.0),
     "annotation_seconds": (2.0, 600.0),
     "command_timeout": (2.0, 300.0),
+    "conversation_seconds": (0.0, 300.0),
     "max_screenshot_width": (640, 3840),
 }
 

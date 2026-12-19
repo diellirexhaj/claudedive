@@ -21,7 +21,7 @@ from ctypes import wintypes
 from PySide6.QtCore import QAbstractNativeEventFilter, QObject, QCoreApplication, Signal
 
 IS_WIN = sys.platform == "win32"
-IDLE_SECONDS = 1.5
+IDLE_SECONDS = 0.5
 DOUBLE_ESC_WINDOW = 1.0
 
 WM_HOTKEY = 0x0312

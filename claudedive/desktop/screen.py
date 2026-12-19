@@ -15,7 +15,7 @@ from PIL import Image
 
 from .input import ensure_dpi_aware
 
-JPEG_QUALITY = 72
+JPEG_QUALITY = 62
 
 
 @dataclass

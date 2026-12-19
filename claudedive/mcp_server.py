@@ -35,15 +35,15 @@ INSTRUCTIONS = (
     "open_app for files, folders, settings and launching things; use read_window to get the real "
     "controls of an app before clicking; use screenshot when you need to see. "
     "All x/y coordinates are pixels of the latest screenshot you received. Acting tools return a "
-    "fresh screenshot; check it before the next step. Set risky=True (and say why) for anything "
+    "fresh screenshot or name the focused window; check that before the next step. Set risky=True (and say why) for anything "
     "that sends, posts, buys, pays, deletes, installs, uninstalls, signs in, changes settings or "
     "cannot be undone. Never type passwords, card numbers, one-time codes or other secrets: ask "
     "the user to type them. If a tool says the user stopped or declined, stop and explain."
 )
 
 USER_IDLE_MAX_WAIT = 30.0
-SETTLE_MAX = 1.5
-SETTLE_POLL = 0.15
+SETTLE_MAX = 0.7
+SETTLE_POLL = 0.1
 CONFIRM_TIMEOUT = 70.0
 POINTER_TIMEOUT = 10.0
 
@@ -138,6 +138,13 @@ def _result(text: str) -> list[Any]:
     return [text + _focus_note(), _image(_capture())]
 
 
+def _text_result(text: str, pause: float = 0.25) -> list[Any]:
+    """For steps whose effect the focused-window note is enough to check: no
+    screenshot, so the next step starts sooner."""
+    _sleep(pause)
+    return [text + _focus_note() + " (No screenshot: call screenshot or read_window if you need to see.)"]
+
+
 def _to_shot(rx: int, ry: int) -> tuple[int, int]:
     """Real screen pixels -> pixels of the latest screenshot."""
     shot = _shot_for_coords()
@@ -160,13 +167,14 @@ class _Halt(Exception):
 
 
 def _gate(action: str, *, risky: bool, why: str, checks: list[tuple[str, str, str]],
-          summary: str, point: tuple[int, int] | None) -> None:
+          summary: str, point: tuple[int, int] | None, uses_input: bool = True) -> None:
     """Steps 1 and 2: stop flag, user activity, safety confirmation."""
     app = _app()
     status = app.call("status", {})
     if status.get("stop"):
         raise _Halt("Stopped by the user")
-    if status.get("user_active"):
+    # Only steps that move the mouse or type have to wait for the user's hands.
+    if uses_input and status.get("user_active"):
         deadline = time.monotonic() + USER_IDLE_MAX_WAIT
         while True:
             _sleep(0.25)
@@ -299,7 +307,8 @@ def type_text(text: str, submit: bool = False, window: str = "", risky: bool = F
             return [str(h)]
         except (OSError, ValueError) as exc:
             raise ToolError(f"Typing failed: {exc}") from exc
-        return _result(f"Typed {len(text)} characters" + (" and pressed Enter." if submit else "."))
+        done = f"Typed {len(text)} characters" + (" and pressed Enter." if submit else ".")
+        return _result(done) if submit else _text_result(done)
 
 
 def _chords(keys: str) -> list[str]:
@@ -372,13 +381,13 @@ def open_app(target: str, risky: bool = False) -> list[Any]:
     with _lock:
         try:
             _gate("open_app", risky=risky, why="", checks=[("open_app", "", target)],
-                  summary=f"Open {_short(target)}", point=None)
+                  summary=f"Open {_short(target)}", point=None, uses_input=False)
             done = windows.open_target(target)
-            _sleep(1.0)  # give the window a moment to appear before settling
         except _Halt as h:
             return [str(h)]
         except (OSError, ValueError) as exc:
             raise ToolError(f"Could not open {target!r}: {exc}") from exc
+        _sleep(0.6)  # give the window a moment to appear before settling
         return _result(done + ".")
 
 
@@ -400,7 +409,7 @@ def run_command(command: str, risky: bool = False, why: str = "") -> str:
     with _lock:
         try:
             _gate("run_command", risky=risky, why=why, checks=[("run_command", command, "")],
-                  summary=f"Run command: {_short(command, 110)}", point=None)
+                  summary=f"Run command: {_short(command, 110)}", point=None, uses_input=False)
             code, out = shell.run(command, timeout=_settings().command_timeout)
         except _Halt as h:
             return str(h)
@@ -430,16 +439,15 @@ def focus_window(window: str) -> list[Any]:
     with _lock:
         try:
             _gate("focus_window", risky=False, why="", checks=[], summary=f"Switch to {_short(window)}",
-                  point=None)
+                  point=None, uses_input=False)
             w = windows.focus_window(window)
-            _sleep(0.3)
         except _Halt as h:
             return [str(h)]
         except LookupError as exc:
             return [f"{exc}. Use list_windows to see what is open, or open_app to start it."]
         except OSError as exc:
             raise ToolError(f"Could not switch window: {exc}") from exc
-        return _result(f"Switched to {_short(w['title'], 70)}.")
+        return _text_result(f"Switched to {_short(w['title'], 70)}.", pause=0.3)
 
 
 @server.tool(structured_output=False)

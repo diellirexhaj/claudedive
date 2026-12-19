@@ -405,3 +405,10 @@ def test_question_waits_for_answer(qapp, tmp_path, monkeypatch):
     assert fb.tasks == ["open the report", "the March one"]
     assert not a._awaiting                  # the second reply was not a question
     a.quit()
+
+
+def test_is_noise():
+    from claudedive.app import is_noise
+    assert is_noise("you") and is_noise("thank you") and is_noise("okay")
+    assert not is_noise("stop") and not is_noise("never mind")
+    assert not is_noise("use the second one instead")

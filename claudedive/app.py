@@ -43,6 +43,20 @@ POINTER_TIMEOUT = 12.0
 ANSWER_WAIT_S = 60.0     # how long a question from Claude waits for the answer
 
 
+# Things a speech model writes for a cough, a click or silence.
+_NOISE = {"you", "thank you", "thanks", "thanks for watching", "bye", "okay", "ok", "yeah", "yes",
+          "no", "hmm", "uh", "um", "oh", "so", "the", "i", "and", "right", "all right"}
+
+
+def is_noise(text: str) -> bool:
+    """True for a stray sound picked up while the microphone was open without
+    the wake word. Stop words always count as real."""
+    t = " ".join((text or "").lower().replace(".", " ").replace(",", " ").split())
+    if t in STOP_WORDS:
+        return False
+    return t in _NOISE or len(t.split()) < 2
+
+
 def is_question(text: str) -> bool:
     """True when Claude's final message ends by asking the user something."""
     lines = [ln.strip() for ln in (text or "").strip().splitlines() if ln.strip()]
@@ -216,7 +230,7 @@ class ClaudeDiveApp(QObject):
             self.settings,
             on_wake=lambda: b.post(self.on_wake),
             on_partial=lambda t: b.post(lambda: self.on_partial(t)),
-            on_command=lambda t: b.post(lambda: self.handle_command(t)),
+            on_command=lambda t: b.post(lambda: self.on_voice_command(t)),
             on_level=lambda lv: b.post(lambda: self.pill.set_level(lv)),
         )
         try:
@@ -314,6 +328,38 @@ class ClaudeDiveApp(QObject):
                 self.set_state("listening")
             except Exception:
                 pass
+
+    def on_voice_command(self, text: str) -> None:
+        """A spoken command. While the microphone is open without the wake word
+        (during a task, or just after one) stray sounds are ignored."""
+        if (self.busy or self._awaiting) and is_noise(text):
+            if self.busy:
+                self._listen_during_task()
+            return
+        self.handle_command(text)
+
+    def _listen_during_task(self) -> None:
+        """Keep the microphone open while Claude works, so the user can say a
+        change or 'stop' at any time without the wake word."""
+        if not getattr(self.settings, "listen_during_tasks", True):
+            return
+        if self._listener and not self._muted and self._listener.available:
+            try:
+                self._listener.listen_now(900.0)
+            except Exception:
+                pass
+
+    def _await_followup(self) -> None:
+        """After a task, keep listening for a moment for the next thing."""
+        secs = float(getattr(self.settings, "conversation_seconds", 20.0) or 0.0)
+        if secs <= 0 or not (self._listener and not self._muted and self._listener.available):
+            QTimer.singleShot(4000, self._maybe_collapse)
+            return
+        self._awaiting = True
+        self._await_gen += 1
+        gen = self._await_gen
+        self._listen_now(secs)
+        QTimer.singleShot(int(secs * 1000), lambda: self._answer_timed_out(gen))
 
     def _await_answer(self, question: str) -> None:
         """Claude asked something: keep the question up and wait for the answer
@@ -414,6 +460,7 @@ class ClaudeDiveApp(QObject):
         self._worker = threading.Thread(target=work, name="claudedive-brain", daemon=True)
         self._worker.start()
         self.tray.set_busy(True)
+        self._listen_during_task()
 
     def _on_event(self, ev) -> None:
         kind = getattr(ev, "kind", "")
@@ -454,6 +501,8 @@ class ClaudeDiveApp(QObject):
             self.start_task(pending)
         elif question and not self._stop_flag:
             self._await_answer(question)
+        elif not self._stop_flag:
+            self._await_followup()
         else:
             QTimer.singleShot(4000, self._maybe_collapse)
 

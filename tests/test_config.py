@@ -45,7 +45,7 @@ def test_bad_values_fall_back(data_dir):
         "wake_word": "  ",
     }), encoding="utf-8")
     s = config.load_settings()
-    assert s.pointer_speed == 1.0
+    assert s.pointer_speed == config.Settings.pointer_speed
     assert s.always_listen is True
     assert s.caption_seconds == 3.0
     assert s.max_screenshot_width == 3840

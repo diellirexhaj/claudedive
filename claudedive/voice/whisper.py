@@ -80,10 +80,12 @@ class WhisperEngine:
         audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
         try:
             segments, _info = self._model.transcribe(
-                audio, language="en" if self.name.endswith(".en") else None, beam_size=3,
+                audio, language="en" if self.name.endswith(".en") else None, beam_size=1,
                 initial_prompt=_PROMPT, condition_on_previous_text=False,
                 without_timestamps=True, vad_filter=False)
-            return " ".join(s.text.strip() for s in segments).strip()
+            # Drop segments Whisper itself thinks are not speech (noise, music).
+            return " ".join(s.text.strip() for s in segments
+                            if getattr(s, "no_speech_prob", 0.0) < 0.6).strip()
         except Exception:
             log.exception("whisper transcription failed")
             return ""

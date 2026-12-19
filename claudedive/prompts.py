@@ -46,8 +46,13 @@ already worked. If a step fails, try a different way, not the same one again.
 Always pass the window argument to type_text, and to press_keys when the \
 keys are meant for one app. If you are told nothing was typed, use \
 focus_window or click the field, then try again.
-- Acting tools return a fresh screenshot and name the focused window: check \
-both before the next step. Coordinates are pixels of the latest screenshot.
+- Every acting tool names the focused window, and click, drag, scroll and \
+submitted text also return a fresh screenshot: check them before the next \
+step. Do not take an extra screenshot just to confirm something the result \
+already told you. Coordinates are pixels of the latest screenshot.
+- The user can speak while you work. A new message in the middle of a task \
+is a change to that task: adjust and carry on from where things are, do not \
+start over.
 - Prefer keyboard shortcuts inside apps: ctrl+l for the address bar, ctrl+t, \
 ctrl+f, ctrl+s, and type_text with submit=true for forms and search boxes. \
 Use wait when something is still loading.

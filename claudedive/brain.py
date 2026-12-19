@@ -152,6 +152,7 @@ def build_command(
     mcp_config_path: str,
     system_prompt: str,
     resume_id: str | None = None,
+    effort: str = "",
 ) -> list[str]:
     """Return the argv for one headless Claude Code run.
 
@@ -176,6 +177,8 @@ def build_command(
         "--no-chrome",
         "--append-system-prompt", system_prompt,
     ]
+    if effort in ("low", "medium", "high"):
+        cmd += ["--effort", effort]
     if resume_id:
         cmd += ["--resume", resume_id]
     return cmd
@@ -502,6 +505,7 @@ class Brain:
             mcp_config_path=str(self._mcp_path),
             system_prompt=_system_prompt(),
             resume_id=resume,
+            effort=str(getattr(self.settings, "effort", "") or ""),
         )
         kwargs: dict[str, Any] = {}
         if os.name == "nt":

@@ -21,6 +21,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Faster: low effort by default, smaller screenshots, shorter settle and
+  pointer times, no screenshot after steps that do not need one, and only
+  mouse and keyboard steps wait for the user's hands to be still (0.5 s).
+- The microphone stays open while a task runs and for a short time after it,
+  so changes and follow-ups need no wake word. A question from Claude waits
+  for the answer.
+
 - The agent's instructions now prefer commands, then window controls, then
   screenshots, and no longer assume a standard Windows desktop.
 - The mascot is a fan drawing of the Claude Code terminal figure.
