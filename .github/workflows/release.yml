@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          cp target/release/claudedive.exe .
+          sha256sum claudedive.exe > claudedive.exe.sha256
+      - name: Publish
+        run: gh release create "$TAG" claudedive.exe claudedive.exe.sha256 --title "ClaudeDive $TAG" --generate-notes --verify-tag
