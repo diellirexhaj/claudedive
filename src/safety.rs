@@ -14,6 +14,8 @@ use std::sync::LazyLock;
 pub struct Target {
     pub title: String,
     pub exe: String,
+    /// Window class, to tell a console from a dialog shown by a script.
+    pub class: String,
     /// Name and role of the control that is clicked or typed into, if known.
     pub control: String,
     pub role: String,
@@ -98,7 +100,9 @@ re!(PROGRAM_PATH, r#"(?i)[\\/][^\s'"|;]*\.(exe|bat|cmd|ps1|msi|vbs|js|reg|lnk|py
 re!(CALL_OPERATOR, r#"(^|[;|{(=])\s*[&.]\s*['"($]"#);
 
 fn control_is_terminal(t: &Target) -> bool {
-    TERMINAL_EXE.is_match(&t.exe) || TERMINAL_TITLE.is_match(&t.title)
+    // PowerShell scripts can show forms of their own. Those are not terminals.
+    let form = t.class.starts_with("WindowsForms10.");
+    (TERMINAL_EXE.is_match(&t.exe) && !form) || TERMINAL_TITLE.is_match(&t.title)
 }
 
 fn is_run_box(t: &Target) -> bool {
@@ -326,6 +330,14 @@ mod tests {
         assert_eq!(keys("ctrl+w", &win("Report.docx - Word", "winword.exe")), Verdict::Ok);
         assert!(asks(keys("ctrl+w", &win("*notes.txt - Notepad", "notepad.exe"))));
         assert!(asks(keys("ctrl+w", &win("notes.txt ● - Visual Studio Code", "code.exe"))));
+    }
+
+    #[test]
+    fn a_form_shown_by_powershell_is_not_a_terminal() {
+        let form = |title: &str, class: &str| Target { class: class.into(), ..win(title, "powershell.exe") };
+        assert_eq!(type_text("Ada", &form("Order form", "WindowsForms10.Window.8.app.0.1")), Verdict::Ok);
+        assert!(asks(type_text("Ada", &form("Order form", "ConsoleWindowClass"))));
+        assert!(asks(type_text("Ada", &form("Windows PowerShell", "WindowsForms10.Window.8.app.0.1"))));
     }
 
     #[test]

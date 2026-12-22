@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 const HANDS_OFF_WAIT: Duration = Duration::from_secs(30);
+/// Somebody who writes a change to the task may think about it.
+const TYPING_WAIT: Duration = Duration::from_secs(300);
 const MAX_STEPS: usize = 30;
 const MAX_LISTED: usize = 160;
 const MAX_CHANGES: usize = 60;
@@ -50,6 +52,10 @@ pub struct Mark {
 pub trait Front {
     fn stopped(&self) -> bool;
     fn hands_on(&self) -> bool;
+    /// The user is typing a change to the running task.
+    fn typing(&self) -> bool {
+        false
+    }
     fn confirm(&self, question: &str, details: &[String], at: Option<(i32, i32)>) -> bool;
     fn pointer(&self, at: (i32, i32), gesture: Gesture);
     fn caption(&self, text: &str);
@@ -187,10 +193,10 @@ impl<F: Front> Tools<F> {
         let start = Instant::now();
         loop {
             self.check_stop()?;
-            if !self.front.hands_on() {
+            if !self.front.hands_on() && !self.front.typing() {
                 return Ok(());
             }
-            if start.elapsed() > HANDS_OFF_WAIT {
+            if start.elapsed() > if self.front.typing() { TYPING_WAIT } else { HANDS_OFF_WAIT } {
                 return Err(Halt::Failed(
                     "The user kept using the mouse or keyboard, so nothing was done.".into(),
                 ));
@@ -221,6 +227,7 @@ impl<F: Front> Tools<F> {
         let window = window::focused();
         let mut target = Target {
             title: window.as_ref().map(|w| w.title.clone()).unwrap_or_default(),
+            class: window.as_ref().map(|w| window::class_name(w.hwnd())).unwrap_or_default(),
             exe: window.map(|w| w.exe).unwrap_or_default(),
             ..Target::default()
         };

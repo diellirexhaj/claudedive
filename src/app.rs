@@ -31,6 +31,8 @@ pub struct Desk {
     pub ui: Ui,
     pub stopped: Arc<AtomicBool>,
     pub settings: Arc<RwLock<Settings>>,
+    /// The user is typing a change to the running task. Steps wait until then.
+    pub changing: Arc<AtomicBool>,
     /// Standalone tool server: when the last call ended. Nobody else resets the
     /// stop or hides the bar there.
     pub alone: Option<Arc<Mutex<Instant>>>,
@@ -45,6 +47,10 @@ impl Front for Desk {
         crate::hooks::user_is_active()
     }
 
+    fn typing(&self) -> bool {
+        self.changing.load(Relaxed)
+    }
+
     fn confirm(&self, question: &str, details: &[String], at: Option<(i32, i32)>) -> bool {
         self.ui.confirm(question, details, at, || self.stopped())
     }
@@ -54,7 +60,7 @@ impl Front for Desk {
     }
 
     fn caption(&self, text: &str) {
-        if !self.stopped() && !text.is_empty() {
+        if !self.stopped() && !self.typing() && !text.is_empty() {
             self.ui.bar(Bar::Working(clip(text, 160)));
         }
     }
@@ -160,8 +166,13 @@ pub fn run() -> Result<()> {
     let on_user = move |e| drop(to_app.send(Event::User(e)));
     let (ui, warning) = ui::start(ui_options(&settings, true, true), on_user)?;
     let stopped = Arc::new(AtomicBool::new(false));
-    let desk =
-        Desk { ui: ui.clone(), stopped, settings: Arc::new(RwLock::new(settings.clone())), alone: None };
+    let desk = Desk {
+        ui: ui.clone(),
+        stopped,
+        settings: Arc::new(RwLock::new(settings.clone())),
+        changing: Arc::default(),
+        alone: None,
+    };
     let to_app = events.clone();
     crate::hooks::start(move || drop(to_app.send(Event::User(UserEvent::Stop))));
     let token = host::new_token()?;
@@ -263,6 +274,9 @@ impl App {
             Event::User(UserEvent::Submit(text)) => self.request(&text, false),
             Event::User(UserEvent::Stop) => self.stop(),
             Event::User(UserEvent::Dismissed) => {
+                if self.state == State::Busy && self.desk.changing.swap(false, Relaxed) {
+                    self.ui().bar(Bar::Working("Working on it".into()));
+                }
                 if self.state == State::Typing {
                     self.state = State::Idle;
                     self.ui().bar(Bar::Hidden);
@@ -290,7 +304,12 @@ impl App {
 
     fn hotkey(&mut self) {
         match self.state {
-            State::Busy => self.stop(),
+            // Once to type a change, twice to stop.
+            State::Busy if self.desk.typing() => self.stop(),
+            State::Busy => {
+                self.desk.changing.store(true, Relaxed);
+                self.ui().bar(Bar::Input);
+            }
             State::Typing => self.handle(Event::User(UserEvent::Dismissed)),
             State::Idle | State::Stopping(_) => {
                 if let Some(voice) = &self.voice {
@@ -381,6 +400,7 @@ impl App {
         if prompt::is_stop(text) {
             return self.stop();
         }
+        self.desk.changing.store(false, Relaxed);
         if self.state == State::Busy {
             // Said or typed while Claude works: it changes the running task.
             let message = prompt::task(text, &Context { spoken, ..Context::default() });
@@ -430,6 +450,7 @@ impl App {
 
     fn stop(&mut self) {
         self.desk.stopped.store(true, Relaxed);
+        self.desk.changing.store(false, Relaxed);
         if let Some(voice) = &self.voice {
             voice.hush();
         }
@@ -462,6 +483,7 @@ impl App {
 
     fn fail(&mut self, text: &str) {
         self.state = State::Idle;
+        self.desk.changing.store(false, Relaxed);
         self.ui().bar(Bar::Failed(clip(text, 400)));
         self.close_microphone();
     }
@@ -474,6 +496,11 @@ impl App {
             _ if stopping => self.state = State::Idle,
             claude::Event::Done(text) if self.state == State::Busy => {
                 self.remember_conversation();
+                if self.desk.changing.swap(false, Relaxed) {
+                    // The change comes too late for this task and starts the next one.
+                    self.state = State::Typing;
+                    return;
+                }
                 self.state = State::Idle;
                 self.finished(&text);
             }
@@ -619,8 +646,13 @@ pub fn run_once(task: &str, model: Option<&str>, quiet: bool) -> Result<Outcome>
     let to_us = events.clone();
     let (ui, _) = ui::start(ui_options(&settings, false, false), move |e| drop(to_us.send(Event::User(e))))?;
     let stopped = Arc::new(AtomicBool::new(false));
-    let desk =
-        Desk { ui: ui.clone(), stopped, settings: Arc::new(RwLock::new(settings.clone())), alone: None };
+    let desk = Desk {
+        ui: ui.clone(),
+        stopped,
+        settings: Arc::new(RwLock::new(settings.clone())),
+        changing: Arc::default(),
+        alone: None,
+    };
     let to_us = events.clone();
     crate::hooks::start(move || drop(to_us.send(Event::User(UserEvent::Stop))));
     let token = host::new_token()?;
@@ -683,7 +715,13 @@ pub fn serve_alone() -> Result<()> {
     })?;
     let on_stop = Arc::clone(&stopped);
     crate::hooks::start(move || on_stop.store(true, Relaxed));
-    let desk = Desk { ui, stopped, settings: Arc::new(RwLock::new(settings)), alone: Some(last_call) };
+    let desk = Desk {
+        ui,
+        stopped,
+        settings: Arc::new(RwLock::new(settings)),
+        changing: Arc::default(),
+        alone: Some(last_call),
+    };
     let jobs = host::engine(desk.clone());
     let result = host::serve(std::io::stdin().lock(), std::io::stdout().lock(), &jobs);
     desk.ui.quit();

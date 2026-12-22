@@ -58,11 +58,11 @@ as of December 2026. Where something is not publicly documented, it says
 
 | | Skydive | ClaudeDive |
 | --- | --- | --- |
-| Steering mid-task | Yes, you can interrupt and redirect | Yes: say "Claude, ..." or type again; follow-ups continue the same session |
+| Steering mid-task | Yes, you can interrupt and redirect | Yes: just say it, or press the hotkey and type. Claude waits while you type |
 | Taking control back | Moving the mouse or typing gives control back | Moving the mouse or typing makes it wait until you have been still for half a second |
 | Confirmation before risky actions | Pauses before certain actions, such as sending a message or permanently deleting files | Allow / Deny card for sending, posting, paying, deleting, installing, signing in, changing settings, terminal input and dangerous key chords; 60 s with no answer = denied |
 | Passwords and card numbers | Not documented | Password fields and card numbers are refused |
-| Stop | Stop button; Esc twice within 1 second; the same shortcut; moving the mouse | Stop button; Esc twice within 1 second; the hotkey again; "Claude, stop". Moving the mouse pauses |
+| Stop | Stop button; Esc twice within 1 second; the same shortcut; moving the mouse | Stop button; Esc twice within 1 second; the hotkey twice; "Claude, stop". Moving the mouse pauses |
 | What the agent can do besides the screen | Not documented | PowerShell commands, which need your Allow when they change something. Can be switched off |
 | Own windows in screenshots | Not documented | Excluded from capture |
 

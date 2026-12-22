@@ -54,7 +54,7 @@ never to type them.
 
 ## 4. Stopping
 
-**Esc twice** within a second, the **Stop** button, the **shortcut**, or **"Claude, stop"**. The
+**Esc twice** within a second, the **Stop** button, the **shortcut twice**, or **"Claude, stop"**. The
 current step ends at the next key press or click, and Claude Code is ended if it does not stop within
 two seconds. Every tool checks for this before it does anything.
 

@@ -169,6 +169,12 @@ pub fn popups(of: &Window) -> Vec<HWND> {
         .collect()
 }
 
+pub fn class_name(hwnd: HWND) -> String {
+    let mut buffer = [0u16; 256];
+    let length = unsafe { GetClassNameW(hwnd, &mut buffer) }.max(0) as usize;
+    String::from_utf16_lossy(&buffer[..length])
+}
+
 pub fn find(query: &str) -> Option<Window> {
     list()
         .into_iter()

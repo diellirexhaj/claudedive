@@ -34,6 +34,10 @@ Old dropdowns are a good example. Some of them cannot be opened through UI Autom
 belongs to the window rather than to the control. `choose` therefore compares what is visible before
 and after opening, and picks only from what appeared.
 
+Classic Windows lists have another trap. Selecting an entry through UI Automation changes what the list
+shows, but the program is not told: the form shows "Prizren" and saves "Oslo". ClaudeDive sends the message
+that a click would have caused (`tell_about_pick`), and clicks on tabs, where that is not possible.
+
 At the end, `act` compares the window with the state before and reports what is new or different.
 
 ## Deciding what needs your Allow

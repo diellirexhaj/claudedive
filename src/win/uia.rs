@@ -5,13 +5,18 @@
 //! does not have to move and a shifted layout does not matter.
 
 use super::screen::Rect;
+use super::window::class_name;
 use anyhow::{Context as _, Result, bail};
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
 };
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CBN_SELCHANGE, GWL_STYLE, GetDlgCtrlID, GetParent, GetWindowLongW, LBN_SELCHANGE, LBS_NOTIFY,
+    SendNotifyMessageW, WM_COMMAND,
+};
 use windows::core::{BSTR, Interface};
 
 /// Listing more would only bury the useful ones.
@@ -221,7 +226,19 @@ impl Uia {
         if selects
             && let Some(p) = pattern::<IUIAutomationSelectionItemPattern>(raw, UIA_SelectionItemPatternId)
         {
-            return done(unsafe { p.Select() });
+            let control = self.classic_control(raw);
+            if let Some((_, class)) = &control
+                && !class.contains("listbox")
+            {
+                // Tabs would look switched, but the program would not be told and
+                // keep its old page. In the list of a dropdown a click also closes it.
+                return Ok(Pressed::NeedsMouse);
+            }
+            let pressed = done(unsafe { p.Select() })?;
+            if let Some((list, _)) = control {
+                tell_about_pick(list);
+            }
+            return Ok(pressed);
         }
         if element.role == "checkbox"
             && let Some(p) = pattern::<IUIAutomationTogglePattern>(raw, UIA_TogglePatternId)
@@ -290,6 +307,7 @@ impl Uia {
             press_arrow()?;
         }
         let start = std::time::Instant::now();
+        let mut changed = None;
         let result = loop {
             let mut entries = self.entries(raw).context(gone)?;
             if look_around && entries.is_empty() {
@@ -323,6 +341,7 @@ impl Uia {
                         },
                     };
                 break if picked == Pressed::Directly {
+                    changed = self.classic_control(entry).map(|(list, _)| list);
                     Ok(name.clone())
                 } else {
                     Err(anyhow::anyhow!(
@@ -344,6 +363,11 @@ impl Uia {
         if let Some(p) = &expand {
             let _ = unsafe { p.Collapse() };
         }
+        if let Some(list) = changed {
+            let dropdown = unsafe { raw.CurrentNativeWindowHandle() }.unwrap_or_default();
+            let is_dropdown = element.role == "dropdown" && !dropdown.is_invalid();
+            tell_about_pick(if is_dropdown { dropdown } else { list });
+        }
         // A dropdown shows what is chosen, so a pick that did not stick is noticed.
         if let Ok(name) = &result
             && let Some(p) = pattern::<IUIAutomationValuePattern>(raw, UIA_ValuePatternId)
@@ -354,6 +378,15 @@ impl Uia {
             bail!("picked \"{name}\", but the control shows \"{}\"", crate::safety::clip(&shown, 60));
         }
         result
+    }
+
+    /// The classic Windows list box or row of tabs that an entry is in, and its class.
+    fn classic_control(&self, entry: &IUIAutomationElement) -> Option<(HWND, String)> {
+        let list = unsafe { self.automation.ControlViewWalker().ok()?.GetParentElement(entry).ok()? };
+        let hwnd = unsafe { list.CurrentNativeWindowHandle() }.ok().filter(|h| !h.is_invalid())?;
+        let class = class_name(hwnd).to_lowercase();
+        // WinForms and Visual Basic put their own words around the name.
+        ["listbox", "combolbox", "systabcontrol32"].iter().any(|c| class.contains(c)).then_some((hwnd, class))
     }
 
     fn entries(&self, raw: &IUIAutomationElement) -> Result<Vec<(String, IUIAutomationElement)>> {
@@ -465,6 +498,32 @@ fn pattern<T: Interface>(raw: &IUIAutomationElement, id: UIA_PATTERN_ID) -> Opti
 
 /// A press that opens a modal window may not return before that window closes.
 /// The timeout then means it worked.
+/// Selecting an entry of a classic list box or dropdown through UI Automation
+/// changes what it shows, but the program is not told and goes on with the old
+/// entry. This sends the message that a click would have caused.
+fn tell_about_pick(control: HWND) {
+    let class = class_name(control).to_lowercase();
+    let code = if class.contains("combobox") {
+        CBN_SELCHANGE
+    } else if class.contains("listbox") && unsafe { GetWindowLongW(control, GWL_STYLE) } & LBS_NOTIFY != 0 {
+        LBN_SELCHANGE
+    } else {
+        return;
+    };
+    unsafe {
+        if let Ok(program) = GetParent(control) {
+            let id = GetDlgCtrlID(control) as usize & 0xFFFF;
+            // Does not wait, because the program may answer with a dialog.
+            let _ = SendNotifyMessageW(
+                program,
+                WM_COMMAND,
+                WPARAM(id | (code as usize) << 16),
+                LPARAM(control.0 as isize),
+            );
+        }
+    }
+}
+
 fn done(result: windows::core::Result<()>) -> Result<Pressed> {
     const UIA_E_TIMEOUT: i32 = 0x8013_1505_u32 as i32;
     match result {
@@ -537,5 +596,131 @@ mod tests {
         assert_eq!(best_match(&names[..1], "blue"), Some(0));
         assert_eq!(best_match(&names, "red"), None);
         assert_eq!(best_match(&names, ""), None);
+    }
+
+    /// What a program gets to hear when an entry of an old list is picked.
+    mod old_lists {
+        use super::super::*;
+        use std::sync::Mutex;
+        use std::sync::atomic::{AtomicIsize, Ordering::SeqCst};
+        use windows::Win32::Foundation::LRESULT;
+        use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        use windows::core::{PCWSTR, w};
+
+        const LIST: usize = 11;
+        const DROPDOWN: usize = 12;
+        const TABS: usize = 13;
+        static HEARD: Mutex<Vec<(usize, u32)>> = Mutex::new(Vec::new());
+        static WINDOW: AtomicIsize = AtomicIsize::new(0);
+
+        extern "system" fn procedure(hwnd: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+            if message == WM_COMMAND {
+                HEARD.lock().unwrap().push((w.0 & 0xFFFF, (w.0 >> 16) as u32 & 0xFFFF));
+            }
+            unsafe { DefWindowProcW(hwnd, message, w, l) }
+        }
+
+        /// TCITEMW
+        #[repr(C)]
+        struct Tab(u32, u32, u32, PCWSTR, i32, i32, isize);
+
+        fn open() {
+            unsafe {
+                let module = GetModuleHandleW(None).unwrap().into();
+                let class = w!("ClaudeDiveOldLists");
+                RegisterClassW(&WNDCLASSW {
+                    lpfnWndProc: Some(procedure),
+                    hInstance: module,
+                    lpszClassName: class,
+                    ..Default::default()
+                });
+                let make =
+                    |extended, class: PCWSTR, title: PCWSTR, style, (x, y, w, h), parent, id: usize| {
+                        CreateWindowExW(
+                            extended,
+                            class,
+                            title,
+                            style,
+                            x,
+                            y,
+                            w,
+                            h,
+                            parent,
+                            Some(HMENU(id as *mut _)),
+                            Some(module),
+                            None,
+                        )
+                        .unwrap()
+                    };
+                // Far outside of the screen, and it never takes the keyboard.
+                let quiet = WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
+                let title = w!("Old lists");
+                let window = make(quiet, class, title, WS_POPUP, (-9000, -9000, 300, 300), None, 0);
+                let child = WS_CHILD | WS_VISIBLE;
+                let plain = WINDOW_EX_STYLE(0);
+                let list_style = child | WINDOW_STYLE(LBS_NOTIFY as u32);
+                let area = (0, 0, 200, 100);
+                let list = make(plain, w!("LISTBOX"), w!(""), list_style, area, Some(window), LIST);
+                let style = child | WINDOW_STYLE(CBS_DROPDOWNLIST as u32);
+                let area = (0, 120, 200, 150);
+                let dropdown = make(plain, w!("COMBOBOX"), w!(""), style, area, Some(window), DROPDOWN);
+                for entry in [w!("Prizren"), w!("Vienna"), w!("Oslo")] {
+                    let text = Some(LPARAM(entry.0 as isize));
+                    SendMessageW(list, LB_ADDSTRING, None, text);
+                    SendMessageW(dropdown, CB_ADDSTRING, None, text);
+                }
+                LoadLibraryW(w!("comctl32.dll")).unwrap();
+                let area = (0, 160, 280, 100);
+                let tabs = make(plain, w!("SysTabControl32"), w!(""), child, area, Some(window), TABS);
+                for (i, name) in [w!("General"), w!("Advanced")].into_iter().enumerate() {
+                    let tab = Tab(1, 0, 0, name, 0, 0, 0); // TCIF_TEXT, TCM_INSERTITEMW
+                    SendMessageW(tabs, 0x133E, Some(WPARAM(i)), Some(LPARAM(&raw const tab as isize)));
+                }
+                let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+                WINDOW.store(window.0 as isize, SeqCst);
+                let mut message = MSG::default();
+                while GetMessageW(&mut message, None, 0, 0).as_bool() {
+                    DispatchMessageW(&message);
+                }
+            }
+        }
+
+        #[test]
+        fn the_program_hears_about_a_pick() {
+            std::thread::spawn(open);
+            while WINDOW.load(SeqCst) == 0 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let window = HWND(WINDOW.load(SeqCst) as *mut _);
+            let uia = Uia::new().unwrap();
+            // `read` leaves out what is outside of the screen.
+            let found: Vec<Element> = unsafe {
+                let root = uia.automation.ElementFromHandle(window).unwrap();
+                let all = uia.automation.CreateTrueCondition().unwrap();
+                let all = root.FindAllBuildCache(TreeScope_Descendants, &all, &uia.cache).unwrap();
+                (0..all.Length().unwrap()).filter_map(|i| from_cache(all.GetElement(i).ok()?)).collect()
+            };
+            let find = |role: &str, name: &str| {
+                let fits = |e: &&Element| e.role == role && e.name == name;
+                found.iter().find(fits).unwrap_or_else(|| panic!("no {role} {name:?}"))
+            };
+            let heard = |what: (usize, u32)| {
+                let start = std::time::Instant::now();
+                while !HEARD.lock().unwrap().contains(&what) {
+                    if start.elapsed().as_secs() > 3 {
+                        return false;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                true
+            };
+            assert_eq!(uia.press(find("item", "Vienna")).unwrap(), Pressed::Directly);
+            assert!(heard((LIST, LBN_SELCHANGE)));
+            let no_mouse = |_| bail!("no mouse in this test");
+            assert_eq!(uia.choose(find("dropdown", ""), "Oslo", || vec![window], no_mouse).unwrap(), "Oslo");
+            assert!(heard((DROPDOWN, CBN_SELCHANGE)));
+            assert_eq!(uia.press(find("tab", "Advanced")).unwrap(), Pressed::NeedsMouse);
+        }
     }
 }

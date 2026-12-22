@@ -62,9 +62,9 @@ The released program is not signed, so Windows SmartScreen will warn about it.
 | --- | --- |
 | Type a request | **Ctrl+Shift+Space**, type, Enter |
 | Speak a request | "Claude, open my downloads" |
-| Change a running task | Just say it, or press the shortcut and type |
+| Change a running task | Just say it. Or press the shortcut, type, Enter: Claude waits while you type |
 | Take over | Move the mouse or type. Claude waits until your hands are off |
-| Stop | **Esc twice**, the Stop button, the shortcut, or "Claude, stop" |
+| Stop | **Esc twice**, the Stop button, the shortcut twice, or "Claude, stop" |
 | Pick another model | Click the model name in the bar, the tray menu, or `claudedive model sonnet` |
 
 A follow-up within 10 minutes continues the same conversation.
