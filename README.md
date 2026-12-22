@@ -99,7 +99,19 @@ changed. Risky steps still show the Allow card.
 
 ## Which model?
 
-<!-- models -->
+Click the model name in the bar, or use the tray menu. Sonnet 5.6 and Opus 5.6 are equally good for
+everyday tasks, and nearly equally fast. Seconds from the request to the finished answer, median of 3 runs
+each (model time in brackets):
+
+| Task | Sonnet 5.6 | Opus 5.6 |
+|---|---|---|
+| Fill in a form with four fields and save it | 8.0 (3.3) | 10.5 (3.9) |
+| Sort files into a new folder by size | 7.0 (3.3) | 5.7 (3.3) |
+| Answer a question about a text file | 4.4 (2.0) | 5.0 (2.5) |
+
+Both solved all of their 9 runs. This was `claudedive run` on one Windows 11 PC on 22 December 2026, with
+effort `low`, and each run started Claude Code anew. The app keeps it running between tasks, so the start
+falls away there. These are short tasks, and three runs are few: for long or tricky work, try Opus.
 
 ## Voice
 
@@ -109,8 +121,9 @@ English only.
 `claudedive voice install` adds [Whisper](https://github.com/ggml-org/whisper.cpp) for the text after
 the wake word. It downloads about 200 MB once (the program from GitHub, the model from Hugging Face,
 both checked against fixed checksums) and also runs on your PC. `claudedive voice remove` deletes it.
+**This add-on is new and has not been tried with the real download yet.**
 
-Tested so far with synthetic speech, not with many voices and microphones: at normal speed, 10 of 10
+Tested so far only with synthetic speech, not with a person at a microphone: at normal speed, 10 of 10
 requests were understood word for word with the Windows recogniser alone, and none of 9 other
 sentences started a task. Very fast speech was poor. If it does not understand you well, type, or
 [open an issue](https://github.com/diellirexhaj/claudedive/issues).
