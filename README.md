@@ -1,267 +1,176 @@
 # ClaudeDive
 
+A desktop agent for Windows, driven by [Claude Code](https://claude.com/claude-code). Say
+"Claude, ..." or press a shortcut and type. Claude then works in your real apps while you watch, and
+you can change your mind or stop it at any moment.
+
 <p align="center">
-  <img src="docs/img/pill-idle.png" alt="The ClaudeDive panel at the top of the screen, with the coral mascot" width="520">
+  <img src="docs/img/bar-working.png" alt="The ClaudeDive bar while a task runs, with the current step and a Stop button" width="560">
 </p>
 
-ClaudeDive is an open-source desktop agent for Windows that is driven by
-[Claude Code](https://claude.com/claude-code). You say "Claude, ..." or press a
-shortcut, and Claude Code looks at your screen and then clicks, types, scrolls,
-or points things out for you, while you watch and can stop it at any moment.
+One program of about 4 MB. No API key: it uses the Claude Code you are already signed in to.
 
-It is an independent, Windows-first take on the idea behind OpenAI's Skydive
-(see [docs/SKYDIVE.md](docs/SKYDIVE.md) for a feature-by-feature comparison).
+> Not affiliated with Anthropic or OpenAI. Claude is a trademark of Anthropic, ChatGPT and Skydive are
+> trademarks of OpenAI. ClaudeDive is an independent take on the idea behind Skydive, see the
+> [comparison](docs/SKYDIVE.md).
 
-> **Not affiliated with Anthropic or OpenAI.** Claude is a trademark of
-> Anthropic. Skydive and ChatGPT are trademarks of OpenAI. ClaudeDive is a
-> community project; the mascot is a fan-made drawing of the Claude Code
-> terminal figure, which belongs to Anthropic.
-
-**Status: early and experimental (0.1.0).** Expect rough edges. Read the
-[warning](#read-this-before-you-use-it) below before you use it.
+**Status: experimental.** Read [what can go wrong](#before-you-use-it) first.
 
 ## What it does
 
-- Shows a small panel ("the pill") at the top centre of your screen. Click it
-  or press **Ctrl+Shift+Space** and type, or just say **"Claude, ..."**.
-- Sends your request and a screenshot of your primary display to Claude Code,
-  which you are already signed in to. No API key is needed or used.
-- Shows its own coral pointer moving across the screen as it works, plus short
-  text captions. Your own mouse pointer stays where you left it.
-- Can **do it** ("Claude, open my Downloads folder") or **show you**
-  ("Claude, show me where the Wi-Fi settings are"), in which case it points,
-  circles or labels things instead of clicking.
-- Asks before risky steps such as sending, deleting, paying or installing, with
-  an Allow / Deny card.
-- Pauses the moment you move the mouse or type, and stops on Esc Esc.
+- **Does it for you.** "Rename the screenshots on my desktop by date." "Fill in this form with the
+  data from the PDF."
+- **Or shows you.** "Show me where I change the display resolution" points, circles and labels things
+  instead of clicking.
+- **Listens while it works.** Say "no, the other folder" and the running task changes. No need to stop
+  and start again.
+- **Uses the real controls of a window**, not only a picture of it. Claude gets a list of the fields,
+  buttons and lists, and fills in a whole form in one step. Screenshots are for things that have no
+  text.
+- **Asks first** when a step sends, deletes, pays, installs or changes settings, and never types into
+  password fields.
+- **Lets you pick the model** from the bar, the tray menu or the command line.
 
-| Idle | Listening | Agent pointer | Confirmation |
+| Type | Listen | Work | Ask |
 | --- | --- | --- | --- |
-| ![Pill, idle](docs/img/pill-idle.png) | ![Pill, listening](docs/img/pill-listening.png) | ![Agent pointer](docs/img/pointer.png) | ![Confirmation card](docs/img/confirm.png) |
+| ![Input](docs/img/bar-input.png) | ![Listening](docs/img/bar-listening.png) | ![Done](docs/img/bar-done.png) | ![Allow card](docs/img/card.png) |
 
-## Read this before you use it
+## Install
 
-ClaudeDive **controls your real computer**: it moves a mouse, clicks and types
-in whatever is on screen, with your user account's permissions.
+You need Windows 10 or 11 and [Claude Code](https://claude.com/claude-code), signed in (running
+`claude` in a terminal works without a login prompt).
 
-- **Watch it while it works. Do not leave it running unattended.**
-- **On-screen content can try to mislead the agent.** A web page, e-mail,
-  document or chat message can contain text written to trick an AI into doing
-  something you did not ask for (this is called *prompt injection*). There is
-  no complete defence against this today. Stay in control and deny any
-  confirmation you did not expect.
-- **Do not use it for banking, payments, passwords or other sensitive
-  accounts.** It refuses to type things that look like passwords, card numbers
-  or one-time codes, but that check is a heuristic, not a guarantee.
-- The model can simply make mistakes: click the wrong thing, misread the
-  screen, or misunderstand you.
-
-The full safety model and its limits are in [docs/SAFETY.md](docs/SAFETY.md).
-
-## Requirements
-
-- Windows 10 or 11 (64-bit)
-- Python 3.11 or newer
-- [Claude Code](https://claude.com/claude-code) CLI installed and signed in
-  (running `claude` in a terminal should work without asking you to log in)
-- A microphone, if you want to use your voice (optional; typing works without one)
-
-## Install (from source)
+Download `claudedive.exe` from the [latest release](https://github.com/diellirexhaj/claudedive/releases/latest),
+or build it with a [Rust toolchain](https://rustup.rs):
 
 ```powershell
-git clone https://github.com/diellirexhaj/claudedive.git
-cd claudedive
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e .
-claudedive doctor
-claudedive
+cargo install --git https://github.com/diellirexhaj/claudedive
 ```
 
-`claudedive doctor` checks that Claude Code is found and signed in, that a
-microphone and the offline speech model are available, and that the screen can
-be captured. The first start downloads the small offline speech model
-(about 40 MB) into `~/.claudedive`.
-
-## How to use it
-
-- **Voice:** say "Claude, open my downloads". The pill shows *Listening* while
-  it hears you; when you pause, it starts working.
-- **Keyboard:** press **Ctrl+Shift+Space**, type your request, press Enter.
-- **Show me instead of do it:** start with "show me", for example
-  "Claude, show me where to change the display resolution". It points and
-  annotates but does not click.
-- **Follow-ups:** while it works or just after, say "Claude, ..." again (or
-  type) to steer it. Follow-ups within 10 minutes continue the same Claude Code
-  session.
-- **Confirmations:** when the Allow / Deny card appears, read the summary.
-  If you do nothing for 60 seconds the step is denied.
-
-## Starting it, and starting with Windows
+Then:
 
 ```powershell
-claudedive shortcuts install   # Desktop and Start-menu shortcuts
-claudedive startup on          # start when you sign in (off to undo)
-claudedive control             # small window: Start, Restart, Stop
-claudedive start | stop | restart | status
+claudedive doctor    # checks Claude Code, microphone, screen and hotkey
+claudedive           # starts it; the icon is next to the clock
 ```
 
-<p align="center">
-  <img src="docs/img/control.png" alt="The ClaudeDive Control window with Start, Restart and Stop" width="340">
-</p>
+The released program is not signed, so Windows SmartScreen will warn about it.
 
-The shortcuts point at this checkout's Python environment, so re-run
-`claudedive shortcuts install` if you move the folder.
+## Use
 
-## How to stop it
-
-Any of these stop the current task immediately and end the Claude Code process:
-
-- press **Esc twice** within one second
-- click **Stop** on the pill
-- press the hotkey (**Ctrl+Shift+Space**) again
-- say **"Claude, stop"**
-
-**Just moving your mouse or typing pauses it.** It waits until you have been
-idle for about 1.5 seconds before it carries on, so you can take over at any time.
-
-## The always-on microphone
-
-By default ClaudeDive listens for the word **"Claude"** all the time. This is
-what that means:
-
-- Speech is recognised **on your PC** by a small offline model
-  ([Vosk](https://alphacephei.com/vosk/)). While idle it only checks for the
-  wake word.
-- **Audio is never recorded, saved, or sent anywhere.** Only the text of the
-  command you speak *after* "Claude" becomes the request that is sent to
-  Claude Code, the same as if you had typed it.
-- You can **mute the microphone from the tray icon** (or the mic button on the
-  pill), or turn always-listen off in the settings (`"always_listen": false`).
-  With it off, the hotkey still works and you can type.
-
-Measured CPU and memory cost: see [docs/VOICE.md](docs/VOICE.md).
-
-Measured on a Windows 11 desktop: about 0.4% of one CPU core while waiting for the wake word, about 6% of one core while a spoken command is being decoded, and about 120 MB of memory. Details and method: [docs/VOICE.md](docs/VOICE.md).
-
-## What leaves your computer
-
-| What | Where it goes |
+| You want to | Do this |
 | --- | --- |
-| Your request text (typed or the recognised words after "Claude") | Anthropic, through Claude Code, under your own Claude account |
-| Screenshots of your **primary display**, one per step, while a task runs | Anthropic, through Claude Code, under your own Claude account |
-| Active window title and program name, sent with each screenshot | Anthropic, through Claude Code |
-| Microphone audio | **Nowhere.** Processed in memory on your PC, never saved |
-| Anything else | Nothing. ClaudeDive has no telemetry, no analytics and no server of its own |
+| Type a request | **Ctrl+Shift+Space**, type, Enter |
+| Speak a request | "Claude, open my downloads" |
+| Change a running task | Just say it, or press the shortcut and type |
+| Take over | Move the mouse or type. Claude waits until your hands are off |
+| Stop | **Esc twice**, the Stop button, the shortcut, or "Claude, stop" |
+| Pick another model | Click the model name in the bar, the tray menu, or `claudedive model sonnet` |
 
-ClaudeDive's own windows (the pill, pointer, captions and confirmation card)
-are excluded from screen capture, so they never appear in screenshots.
-How Anthropic handles data you send through Claude Code is covered by your
-Claude account's terms and privacy settings. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
+A follow-up within 10 minutes continues the same conversation.
 
-## Safety model in short
+From a terminal:
 
-- Claude Code runs in a **tools-only session**: its built-in tools (shell,
-  file editing, web access) are disabled, so it can only use the ClaudeDive
-  desktop tools.
-- Risky steps (send, post, buy, pay, delete, install, sign in, change settings,
-  typing into a terminal, dangerous key combinations) need your **Allow**.
-- Passwords, card numbers and one-time codes are **never typed**.
-- Several ways to stop it, and it **pauses when you touch the mouse or keyboard**.
-- The control channel between the app and its tool server listens on
-  **127.0.0.1 only** and needs a random per-session token.
-
-See [docs/SAFETY.md](docs/SAFETY.md), including what these measures do **not** protect against.
-
-## Configuration
-
-Settings live in `%USERPROFILE%\.claudedive\settings.json` and can also be
-changed from the tray menu. Defaults:
-
-```json
-{
-  "model": "claude-opus-5-5",
-  "wake_word": "claude",
-  "always_listen": true,
-  "hotkey": "ctrl+shift+space",
-  "pointer_speed": 1.0,
-  "confirm_risky": true,
-  "caption_seconds": 6.0,
-  "annotation_seconds": 12.0,
-  "stt_model": "vosk-model-small-en-us-0.15",
-  "whisper_model": "small.en",
-  "command_timeout": 30.0,
-  "max_screenshot_width": 1280,
-  "effort": "low",
-  "keep_session": true,
-  "listen_during_tasks": true,
-  "conversation_seconds": 20.0,
-  "claude_path": "",
-  "custom_instructions": ""
-}
+```console
+$ claudedive run "Which fruit is listed most in list.txt in my Documents?"
+Pears are listed most, with 11, ahead of plums with 7 and apples with 3.
 ```
 
-| Field | Meaning |
+| Command | |
 | --- | --- |
-| `model` | Model Claude Code uses for tasks |
-| `wake_word` | Word that starts a voice command |
-| `always_listen` | Listen for the wake word from start-up (local only) |
-| `hotkey` | Global shortcut to open the pill / stop a task |
-| `pointer_speed` | Agent pointer speed, `0.25` (slow) to `4.0` (instant) |
-| `confirm_risky` | Ask before risky steps. **Leave this on.** |
-| `caption_seconds` | How long text captions stay on screen |
-| `annotation_seconds` | How long circles, boxes, arrows and labels stay before they remove themselves |
-| `stt_model` | Offline speech model that spots the wake word |
-| `whisper_model` | Whisper model that writes the command text (`base.en` is faster, `small.en` more accurate, empty turns Whisper off) |
-| `command_timeout` | Seconds a command run by the agent may take |
-| `keep_session` | Keep one Claude Code process open between tasks, so each task starts in about a second and a spoken change reaches the running task |
-| `effort` | Claude Code effort level (`low` is fastest; `medium`, `high`, or empty for its default) |
-| `listen_during_tasks` | Keep the microphone open while a task runs, so you can say a change or "stop" without the wake word |
-| `conversation_seconds` | How long to keep listening for a follow-up after a task ends (0 turns it off) |
-| `max_screenshot_width` | Screenshots are scaled down to this width before sending |
-| `claude_path` | Full path to `claude` if it is not on your PATH (empty = search PATH) |
-| `custom_instructions` | Extra instructions added to every task, for example "I use Firefox" |
+| `claudedive run "..."` | One task, prints the result. `--model opus`, `-q` for the result only |
+| `claudedive model [name]` | Shows or sets the model: `opus`, `sonnet`, `haiku`, `fable` or a full id |
+| `claudedive history` | What Claude did on this PC |
+| `claudedive settings` | Opens the settings file |
+| `claudedive startup on` | Starts ClaudeDive when you sign in (`off` undoes it) |
+| `claudedive voice install` | Better speech recognition, see below |
+| `claudedive mcp` | The tools alone, for your own Claude Code |
 
-## Command line
+### In your own Claude Code sessions
 
-| Command | What it does |
-| --- | --- |
-| `claudedive` | Start the app (pill, tray icon, voice) |
-| `claudedive run "open notepad and type hello"` | Run a single task without the voice listener |
-| `claudedive doctor` | Check Claude Code, microphone, speech model and screen capture |
-| `claudedive mcp` | Run the MCP tool server on stdio (Claude Code starts this itself; you normally never run it) |
+The desktop tools also work without the app:
 
-## How it works
+```powershell
+claude mcp add claudedive -- claudedive mcp
+```
 
-ClaudeDive is one PySide6 app (pill, overlay, confirmation card, tray, voice
-listener) plus a small MCP server. For each task it starts
-`claude -p` with a temporary MCP configuration that only allows the
-ClaudeDive tools (`run_command`, `open_app`, `read_window`, `list_windows`,
-`focus_window`, `screenshot`, `click`, `type_text`, `press_keys`, `scroll`,
-`point_at`, `annotate`, `say`, ...). The agent is told to use commands first,
-then the real controls of the window, and screenshots last. Claude Code plans the steps
-and calls those tools; each tool asks the app to animate the pointer, checks
-for stop/pause and confirmation, performs the input, and returns a fresh
-screenshot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Claude Code can then read and operate windows, for example to try out the program it has just
+changed. Risky steps still show the Allow card.
 
-## Roadmap
+## Which model?
 
-Planned, not promised:
+<!-- models -->
 
-- Spoken replies (local text-to-speech)
-- Multiple monitors
-- An optional, user-controlled memory of preferences
-- Better risk detection, with per-app rules
-- Signed installer instead of install-from-source
-- Other wake words and languages
+## Voice
 
-## Contributing and security
+The wake word is found by the speech recogniser that is part of Windows. It runs on your PC and is
+English only.
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): development setup, tests and the
-  "never commit" rules.
-- [SECURITY.md](SECURITY.md): report vulnerabilities privately through GitHub.
-- [NOTICE.md](NOTICE.md): third-party components and their licences.
+`claudedive voice install` adds [Whisper](https://github.com/ggml-org/whisper.cpp) for the text after
+the wake word. It downloads about 200 MB once (the program from GitHub, the model from Hugging Face,
+both checked against fixed checksums) and also runs on your PC. `claudedive voice remove` deletes it.
 
-## Licence
+Tested so far with synthetic speech, not with many voices and microphones: at normal speed, 10 of 10
+requests were understood word for word with the Windows recogniser alone, and none of 9 other
+sentences started a task. Very fast speech was poor. If it does not understand you well, type, or
+[open an issue](https://github.com/diellirexhaj/claudedive/issues).
 
-[MIT](LICENSE). Copyright (c) 2026 ClaudeDive contributors.
+Sound is never saved and never leaves your PC. Turn listening off in the tray menu.
+
+## Before you use it
+
+ClaudeDive operates your real computer with your rights.
+
+- **Watch it.** Do not leave it running alone.
+- **Text on the screen can try to mislead it.** A web page or e-mail can contain instructions meant for
+  an AI (prompt injection). Claude is told to ignore them and risky steps need your Allow, but nothing
+  prevents this completely. Deny whatever you did not ask for.
+- **What it looks at goes to Anthropic**, through your Claude Code: the controls and text of windows,
+  screenshots, and the output of commands. Close private windows first.
+- **Do not use it for banking, payments or passwords.**
+
+The details, with their limits: [docs/SAFETY.md](docs/SAFETY.md) and [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Settings
+
+`%USERPROFILE%\.claudedive\settings.json`, opened by `claudedive settings`. Every field is optional.
+
+| Field | Default | |
+| --- | --- | --- |
+| `model` | `claude-opus-5-6` | Any model id your Claude Code can use |
+| `effort` | `low` | `low` is fastest. `medium`, `high`, or empty for Claude Code's own default |
+| `hotkey` | `ctrl+shift+space` | |
+| `wake_word` | `claude` | |
+| `always_listen` | `true` | Listen for the wake word |
+| `listen_during_tasks` | `true` | Hear changes while a task runs |
+| `conversation_seconds` | `20` | Listen for a follow-up after a task, 0 for never |
+| `speak_replies` | `auto` | `auto` speaks when you spoke, `always`, `never` |
+| `confirm_risky` | `true` | Ask before risky steps. **Leave this on** |
+| `allow_commands` | `true` | Let Claude run PowerShell commands |
+| `command_timeout` | `30` | Seconds |
+| `pointer_speed` | `2.5` | 0.25 to 4 |
+| `caption_seconds`, `annotation_seconds` | `6`, `12` | How long text and marks stay |
+| `max_screenshot_width` | `1280` | Pixels |
+| `keep_history` | `true` | Keep the list for `claudedive history` |
+| `visible_in_recordings` | `false` | Show ClaudeDive in screen recordings, for a demo |
+| `claude_path` | | Where `claude` is, if it is not on the PATH |
+| `custom_instructions` | | Added to every task, for example "I use Firefox" |
+
+## Known limits
+
+- Windows only, English voice only.
+- Programs that draw everything themselves (games, some editors) have no readable controls. Claude then
+  works from screenshots, which is slower and less exact.
+- Windows does not let normal programs operate windows that run as administrator.
+- Several displays are supported in the code but were only tested with one.
+
+## The Python version
+
+ClaudeDive 0.1 was written in Python. It is still there in the
+[`python` branch](https://github.com/diellirexhaj/claudedive/tree/python). The
+[changelog](CHANGELOG.md) says what is different and why.
+
+## More
+
+[How it works](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) ·
+[Report a security problem](SECURITY.md) · [Third-party software](NOTICE.md) · [MIT licence](LICENSE)

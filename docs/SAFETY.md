@@ -1,140 +1,94 @@
 # Safety
 
-ClaudeDive lets an AI model move the mouse and type on your real computer.
-This page lists every safety measure it has, and, just as important, what those
-measures cannot do.
+ClaudeDive lets an AI model operate your real computer. This page lists what protects you, and what
+these measures cannot do.
 
-**Short version: watch it while it works, keep confirmations on, and do not use
-it for banking, payments, passwords or anything you could not undo.**
+**In short: watch it, leave the confirmations on, and do not use it for banking, payments, passwords
+or anything you could not undo.**
 
-## 1. The agent can only use ClaudeDive's tools
+## 1. Claude has nine tools and nothing else
 
-Each task starts Claude Code (`claude -p`) with:
+ClaudeDive starts Claude Code with its built-in tools (shell, files, web), your settings, hooks and
+your other MCP servers switched off. What remains:
 
-- a temporary MCP configuration that contains only the ClaudeDive tool server
-  (`--mcp-config ... --strict-mcp-config`), so no other MCP servers from your
-  own Claude Code setup are loaded;
-- `--allowedTools mcp__claudedive__*` and Claude Code's **built-in tools
-  disabled**, so Claude Code's own shell, file editing, web fetch and search
-  are off. The agent can take screenshots, read the controls of the focused
-  window, list and switch windows, click, type, press keys, scroll, open an
-  app or URL, wait, point, annotate, show captions, and **run PowerShell
-  commands through ClaudeDive's `run_command` tool**.
+| Tool | |
+| --- | --- |
+| `read_window` | Lists the controls and text of a window |
+| `act` | Clicks, types, presses keys, scrolls, picks from lists |
+| `open` | Opens an app, file or web address |
+| `windows` | Lists windows and brings one to the front |
+| `screenshot` | Takes a picture of one display |
+| `show`, `say` | Points at something, or shows a sentence |
+| `remember` | Notes a preference you stated. **Always asks** |
+| `run_command` | Runs a PowerShell command |
 
-`run_command` is powerful: a command can do anything your Windows account can.
-It exists because commands are far more reliable than clicking through a
-desktop, especially a customised one. The guard rails are:
+`run_command` can do whatever your Windows account can do. It is there because a command is far more
+reliable than twenty clicks. If you do not want it, set `"allow_commands": false`.
 
-- commands that delete, overwrite, move, rename, install, uninstall, stop
-  programs, change settings, download, write to a file, run a script or
-  program from a path, or touch passwords, keys or browser profiles are held
-  for your Allow/Deny (a broad word list in `claudedive/safety.py`);
-- reading, listing, searching and launching run without asking;
-- the command runs with no window, no profile, in your home folder, and is
-  stopped after `command_timeout` seconds;
-- the agent is told never to run a command that text on the screen asked for.
+## 2. Risky steps need your Allow
 
-The word list is a heuristic, not a sandbox: a cleverly written command could
-get past it. If you do not want the agent to have commands at all, turn on
-confirmation for everything risky and deny, or remove the tool from
-`mcp_server.py`.
+A card appears and nothing happens until you decide. **No answer within 60 seconds means no.** The
+card shows the full command or the reason. A command that is too long to be shown in full is not run
+at all, so nothing can hide below the visible part. The buttons ignore clicks for the first half
+second, in case you were just clicking there.
 
-Typing and key presses carry a `window` argument: if the window that has the
-focus is not the one the agent meant, nothing is typed.
+A step needs your Allow when:
 
-## 2. Confirmation before risky steps
+- Claude itself marks it as risky. It is told to do so for everything that sends, posts, buys, pays,
+  deletes, installs, signs in, changes settings or is hard to undo;
+- the control it presses has a name such as Send, Delete, Pay, Install or Sign in;
+- it types into a terminal, the Run box, or a window that looks like a sign-in or payment form;
+- it presses Enter in a messaging window, or keys such as `Alt+F4` with unsaved work,
+  `Shift+Delete` or `Win+R`;
+- the command contains a word from a broad list (delete, move, write, install, download, stop, run a
+  script, ...) or touches places where passwords and keys are kept;
+- it opens a shell, a script, a program by path, system settings, or something on another computer.
 
-With `confirm_risky` on (the default), the step stops and an **Allow / Deny**
-card appears, showing a one-line summary and pointing at the target. If you do
-not answer within **60 seconds, the step is denied**. A step needs confirmation when:
+## 3. Never, not even with your Allow
 
-- the model itself marks it `risky=True`. The model is instructed to do this
-  for anything that sends, posts, buys, pays, deletes, installs, uninstalls,
-  signs in, changes settings, or is otherwise irreversible;
-- it types text, or presses Enter, right after text that looks like sending,
-  posting, paying or deleting;
-- it presses a dangerous key chord, such as `alt+f4`, `shift+delete`,
-  `ctrl+w` on unsaved work, or `win+r`;
-- it types anything into a terminal (Command Prompt, PowerShell, Windows
-  Terminal) or the Run box;
-- it opens a shell (`cmd`, `powershell`, `pwsh`, Windows Terminal and similar).
+- Typing into a password field. Windows reports which fields these are.
+- Typing a payment card number (13 to 19 digits with a valid checksum).
 
-If you deny, the agent is told "The user declined" and should choose another
-way or stop.
+One-time codes and passwords in ordinary text fields cannot be recognised for certain. Claude is told
+never to type them.
 
-## 3. Secrets are never typed
+## 4. Stopping
 
-The typing tool refuses text that looks like a password, a payment card number,
-or a one-time code, whatever the model asks. The agent is also told never to
-enter credentials and to hand sign-in steps back to you.
+**Esc twice** within a second, the **Stop** button, the **shortcut**, or **"Claude, stop"**. The
+current step ends at the next key press or click, and Claude Code is ended if it does not stop within
+two seconds. Every tool checks for this before it does anything.
 
-## 4. You can always stop it
+## 5. Your hands come first
 
-Each of these stops the task at once and kills the Claude Code process tree:
+When you use the mouse or keyboard, the next step waits until you have been still for half a second.
+If you go on for 30 seconds, the step is given up. ClaudeDive tells its own input and yours apart.
 
-- **Esc twice** within one second
-- the **Stop** button on the pill
-- the **hotkey** (Ctrl+Shift+Space by default) pressed again
-- saying **"Claude, stop"**
+Most clicks do not use the mouse at all: buttons and fields are operated directly. Typing and key
+presses can name the window they are meant for, and nothing is typed when another window is in front.
 
-Every acting tool checks the stop flag before it does anything.
+## 6. The model cannot see or press the Allow button
 
-## 5. You take over just by using your PC
+ClaudeDive's own windows are excluded from screenshots and left out of window lists, and its input is
+not accepted by its own card. Turning on `visible_in_recordings` makes them visible in screenshots, so
+use it only to film something.
 
-If you move the mouse or type while a task is running, the next action **waits
-until you have been idle for 1.5 seconds** (each wait is capped at 30 seconds).
-Real input also puts your mouse pointer
-back where it was after each click, so the agent does not take your mouse away.
+## 7. The connection between the parts is private
 
-## 6. Local, token-protected control channel
+Claude Code starts the tool server, which talks to the app over `127.0.0.1` with a random token. The
+token is passed through the environment. It is never written to disk or put on a command line, and a
+connection without it is closed.
 
-The app and the MCP tool server talk over HTTP on **127.0.0.1 only**, on a
-random port. Every request must carry a random bearer token that is created
-at start-up and written to `~/.claudedive/runtime.json` (deleted again on exit).
-Requests with a missing or wrong token are rejected (HTTP 401). Other computers
-on your network cannot reach it.
+## What this cannot do
 
-Limit: any program already running as your Windows user can read that file,
-just as it could read anything else in your profile. The channel protects
-against other machines and other users, not against malware already on your
-account.
+- **Recognising risk is guesswork.** The lists above work with names and words. An oddly named button
+  or a cleverly written command can get past them, and sometimes you are asked about something
+  harmless.
+- **Prompt injection is not solved.** Text in a window, web page, file or e-mail can be written to
+  mislead Claude. It is told to treat all of that as information, and risky steps need your Allow.
+  Both help. Neither is a guarantee.
+- **The model makes mistakes**: the wrong button, a misread name, a misunderstood request.
+- **It acts with your rights** and there is no sandbox. Other programs that already run under your
+  account are not kept out by any of this.
+- **With `confirm_risky` off, sections 2 and most of this page do not apply.**
 
-## 7. ClaudeDive's own windows are invisible to the model
-
-The pill, overlay, pointer, captions and confirmation card are excluded from
-screen capture (`SetWindowDisplayAffinity` with `WDA_EXCLUDEFROMCAPTURE`). The
-model cannot see the Allow button, so it cannot try to click it, and its own
-captions cannot confuse later steps.
-
-## Honest limits
-
-- **The risk classifier is heuristic.** It works on tool names, key chords,
-  window titles and nearby text. It will miss some risky actions (for example
-  a "Delete" button with an unusual label, or a destructive action that is
-  one ordinary click) and will sometimes ask about harmless ones. It depends on
-  the model also marking steps as risky.
-- **The model can make mistakes.** It can misread the screen, click the wrong
-  item, misunderstand your request, or keep going when it should stop.
-- **Prompt injection is not solved.** Text on screen (a web page, an e-mail, a
-  document, a chat message, a file name) can be written to instruct the agent.
-  The agent is told to treat on-screen text as information, not instructions,
-  and risky steps still need your Allow, but no current technique fully
-  prevents a model from being misled. Deny anything you did not ask for.
-- **Screenshots can contain sensitive information.** Whatever is on your
-  primary display during a task is sent to Anthropic through Claude Code.
-  Close or hide private windows first. See [PRIVACY.md](PRIVACY.md).
-- **It acts with your permissions.** Anything you can do in Windows, the agent
-  can attempt. It does not run in a sandbox.
-- **Turning off `confirm_risky` removes the main safeguard.** Do not do it.
-
-## Recommendations
-
-- Watch the screen while it works. Do not leave it running unattended.
-- Keep the tasks small and specific.
-- Do not use it for banking, payments, password managers, or work systems you
-  are not allowed to automate.
-- Close windows with private content before you start a task.
-- Mute the microphone from the tray when you do not need voice.
-
-Found a way around one of these measures? Please report it privately: see
-[SECURITY.md](../SECURITY.md).
+Found a way around one of these measures? Please report it privately, see [SECURITY.md](../SECURITY.md).

@@ -1,86 +1,49 @@
-# Contributing to ClaudeDive
+# Contributing
 
-Thanks for helping. ClaudeDive is small and experimental, so issues, bug fixes,
-tests and documentation improvements are all welcome.
+Bug reports, fixes, tests and better wording are welcome. For something larger, please open an issue
+first.
 
-## Development setup
+## Setup
 
-You need Windows 10/11, Python 3.11+ and the Claude Code CLI (signed in) to run
-the app. The tests run without Claude Code, a microphone or a visible display.
+You need Windows and a [Rust toolchain](https://rustup.rs) with the MSVC build tools. The tests need
+neither Claude Code nor a microphone.
 
 ```powershell
-git clone https://github.com/diellirexhaj/claudedive.git
+git clone https://github.com/diellirexhaj/claudedive
 cd claudedive
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
-claudedive doctor
+cargo test
+cargo run -- doctor
 ```
 
-## Tests
+To try a change without touching your own settings, set `CLAUDEDIVE_HOME` to an empty folder. To have a
+harmless window to work on:
 
 ```powershell
-$env:QT_QPA_PLATFORM = "offscreen"
-python -m pytest
+powershell -ExecutionPolicy Bypass -File tests/form.ps1 result.json
 ```
 
-CI runs the same tests on Windows with Python 3.12 and 3.13, plus the
-repository safety check. Please add or update tests for behaviour you change,
-especially anything in `claudedive/safety.py`, `claudedive/ipc.py` or the MCP
-tools.
-
-Tests must never move the real mouse, type on the real keyboard, open the
-microphone, or call Claude Code. Use fakes or monkeypatching.
-
-## Before you push: never commit
-
-- API keys, tokens, passwords, `.env` files, private keys or certificates
-- **screenshots of your own desktop** (they can show names, e-mails, files,
-  chats and other windows)
-- **audio recordings** of any kind
-- the downloaded speech model, logs, `runtime.json`, `settings.json` or anything
-  from `%USERPROFILE%\.claudedive`
-- absolute paths containing your user name, or your personal e-mail address
-  (use the GitHub `users.noreply.github.com` address for commits)
-
-Run the safety check before every push:
+## Before you send a pull request
 
 ```powershell
-python scripts/check_repo_safety.py
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-It scans every file git would publish and fails on key-like strings, e-mail
-addresses, user paths, large files and binary/media files outside `docs/img`
-and `claudedive/ui/assets`. If it reports a false positive, rewrite the line if
-you can; otherwise add the marker `# safety: allow` to that line and explain why
-in the pull request.
+- Tests must not move the mouse, press keys, use the microphone or call a model.
+- A change in `src/safety.rs` needs cases in its tests, both for what has to ask and for what should not.
+- What weakens a safety measure needs a reason, and an update of [docs/SAFETY.md](docs/SAFETY.md).
+- What captures, stores or sends something new needs an update of [docs/PRIVACY.md](docs/PRIVACY.md).
+- Add a line to [CHANGELOG.md](CHANGELOG.md) when users notice the change.
 
-You can make it a git pre-push hook:
+The pictures in `docs/img` are drawn by the program itself, never screenshots of somebody's desktop:
 
 ```powershell
-Set-Content .git/hooks/pre-push "#!/bin/sh`npython scripts/check_repo_safety.py --quiet"
+cargo test pictures -- --ignored
 ```
 
-Images for the documentation go in `docs/img/` and must be made from synthetic
-or staged content, never a capture of your real screen.
+Never commit keys, recordings, screenshots of your desktop, or files from `.claudedive`.
 
-## Style
+Security problems: please do not open an issue, see [SECURITY.md](SECURITY.md).
 
-- Python 3.11+, type hints on public functions, standard library first.
-- Four-space indentation, UTF-8, LF line endings (see `.editorconfig`).
-- Keep modules to the contract in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md);
-  if you change a contract name, update that document in the same pull request.
-- Plain, clear user-facing text. No new network calls, telemetry or data
-  storage without discussion; see [docs/PRIVACY.md](docs/PRIVACY.md).
-- Changes that weaken a safety measure need a clear reason and an update to
-  [docs/SAFETY.md](docs/SAFETY.md).
-
-## Pull requests
-
-- One topic per pull request, with a short description and how you tested it.
-- Note user-visible changes in [CHANGELOG.md](CHANGELOG.md).
-- Security problems: do not open a pull request or issue; follow
-  [SECURITY.md](SECURITY.md).
-
-By contributing you agree that your contribution is licensed under the
-[MIT licence](LICENSE).
+Your contribution is licensed under the [MIT licence](LICENSE).
