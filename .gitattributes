@@ -1,7 +1,7 @@
 # Normalise line endings in the repository; check out with the platform default.
 * text=auto
 
-*.py text eol=lf
+*.rs text eol=lf
 *.md text eol=lf
 *.toml text eol=lf
 *.yml text eol=lf
